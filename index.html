@@ -1,0 +1,1777 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>Prototipo SAP-WMS simulato</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#e9edf1; --panel:#ffffff; --panel2:#f4f7f9; --ink:#15212d; --muted:#5a6b7a;
+    --line:#d3dce4; --blue:#0b5cad; --blue-ink:#ffffff; --teal:#0b7a6e; --orange:#d9540d;
+    --amber-bg:#fdf0e2; --amber-ink:#8a4a08; --green-bg:#e2f2ec; --green-ink:#0a5c4e;
+    --red-bg:#fbe7e4; --red-ink:#93321f; --grey-bg:#e8edf1; --grey-ink:#43566a;
+    --shadow:0 10px 28px rgba(21,33,45,.10);
+    --radius:14px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0d141c; --panel:#16212d; --panel2:#1b2836; --ink:#e8eff5; --muted:#9db0c0;
+      --line:#2b3d4f; --blue:#3d94e0; --blue-ink:#08131d; --teal:#2bbfa9; --orange:#ff8a4c;
+      --amber-bg:#3a2a16; --amber-ink:#f4c07a; --green-bg:#12332b; --green-ink:#7fe0c8;
+      --red-bg:#3a201b; --red-ink:#f2a08f; --grey-bg:#223242; --grey-ink:#b7c8d7;
+      --shadow:0 10px 28px rgba(0,0,0,.35);
+    }
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  @media (prefers-reduced-motion: reduce){ html{scroll-behavior:auto} *{transition:none!important} }
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:"Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+    line-height:1.5; padding-bottom:max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));
+  }
+  button,select,input{font:inherit; min-height:44px}
+  button{cursor:pointer}
+  button:disabled{cursor:not-allowed; opacity:.45}
+  :focus-visible{outline:3px solid var(--orange); outline-offset:2px}
+  .wrap{max-width:1120px; margin:0 auto; padding:20px 16px 40px}
+  .mono{font-family:"IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace}
+
+  /* ---------- intro ---------- */
+  .intro{padding:14px 2px 6px}
+  .intro h1{
+    font-family:"Archivo", "Segoe UI", system-ui, sans-serif; font-weight:800;
+    font-size:clamp(1.7rem,5.2vw,2.6rem); line-height:1.12; margin:0 0 10px; letter-spacing:-.01em;
+  }
+  .intro h1 .sap{color:var(--blue)} .intro h1 .rep{color:var(--teal)}
+  .intro p{margin:0 0 12px; color:var(--muted); max-width:46rem; font-size:1.02rem}
+  .badges{display:flex; flex-wrap:wrap; gap:8px; margin:14px 0 4px}
+  .badge{
+    display:inline-flex; align-items:center; gap:7px; padding:6px 12px; border-radius:999px;
+    background:var(--panel); border:1px solid var(--line); font-size:.86rem; font-weight:600;
+  }
+  .badge .dot{width:9px;height:9px;border-radius:50%;background:var(--orange);flex:none}
+  .badge .dot.teal{background:var(--teal)} .badge .dot.blue{background:var(--blue)}
+
+  /* ---------- flow ---------- */
+  .flow{display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin:22px 0}
+  .step{
+    background:var(--panel); border:1px solid var(--line); border-radius:var(--radius);
+    padding:14px; display:flex; gap:12px; align-items:flex-start; transition:border-color .2s, box-shadow .2s;
+  }
+  .step .n{
+    flex:none; width:34px; height:34px; border-radius:10px; display:grid; place-items:center;
+    background:var(--grey-bg); color:var(--grey-ink); font-weight:800; font-family:"Archivo",sans-serif;
+  }
+  .step b{display:block; font-size:.98rem; line-height:1.25}
+  .step span{color:var(--muted); font-size:.86rem; line-height:1.35; display:block; margin-top:2px}
+  .step.active{border-color:var(--blue); box-shadow:var(--shadow)}
+  .step.active .n{background:var(--blue); color:var(--blue-ink)}
+  .step.done .n{background:var(--teal); color:#fff}
+  @media (max-width:760px){ .flow{grid-template-columns:1fr 1fr} }
+  @media (max-width:430px){ .flow{grid-template-columns:1fr} .step{padding:12px} }
+
+  /* ---------- panels ---------- */
+  .panel{background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); padding:18px; margin:0 0 18px}
+  .panel h2{font-family:"Archivo",sans-serif; font-size:1.22rem; margin:0 0 4px}
+  .panel .sub{color:var(--muted); margin:0 0 14px; font-size:.94rem}
+  .controls{display:grid; grid-template-columns:1.2fr 1fr 1fr; gap:12px; align-items:end}
+  .auto-panel{border:2px solid var(--teal)}
+  .auto-panel h2{font-size:1.35rem}
+  .auto-actions{display:flex; flex-wrap:wrap; gap:10px; margin-top:14px; align-items:stretch}
+  .btn.mega{flex:1; min-width:min(340px,100%); padding:16px 22px; font-size:1.14rem; line-height:1.3; flex-direction:column; gap:2px}
+  .btn.mega span{font-size:.86rem; font-weight:600; opacity:.92}
+  .auto-steps{list-style:none; margin:16px 0 0; padding:0; display:grid; grid-template-columns:1fr 1fr; gap:10px}
+  .auto-steps li{display:flex; gap:11px; align-items:flex-start; border:1px solid var(--line); border-radius:12px; padding:12px 14px; background:var(--panel2); opacity:.75}
+  .auto-steps .a-n{flex:none; width:30px; height:30px; border-radius:9px; display:grid; place-items:center; background:var(--grey-bg); color:var(--grey-ink); font-weight:800; font-family:"Archivo",sans-serif}
+  .auto-steps b{display:block; font-size:.95rem; line-height:1.3}
+  .auto-steps .auto-detail{color:var(--muted); font-size:.85rem; display:block; margin-top:2px}
+  .auto-steps .a-state{margin-left:auto; flex:none; font-size:.78rem; font-weight:800; text-transform:uppercase; letter-spacing:.04em; color:var(--muted)}
+  .auto-steps li.running{opacity:1; border-color:var(--blue)}
+  .auto-steps li.running .a-n{background:var(--blue); color:var(--blue-ink); animation:pulse 1s ease-in-out infinite}
+  .auto-steps li.running .a-state{color:var(--blue)}
+  .auto-steps li.done{opacity:1; border-color:var(--teal)}
+  .auto-steps li.done .a-n{background:var(--teal); color:#fff}
+  .auto-steps li.done .a-state{color:var(--teal)}
+  .auto-steps li.skipped{opacity:.55}
+  @keyframes pulse{50%{transform:scale(1.12)}}
+  @media (prefers-reduced-motion: reduce){ .auto-steps li.running .a-n{animation:none} }
+  @media (max-width:640px){ .auto-steps{grid-template-columns:1fr} }
+  .auto-status{margin:14px 0 0; font-weight:700}
+  .auto-status:empty{display:none}
+  .field label{display:block; font-weight:700; font-size:.88rem; margin-bottom:6px}
+  .field input,.field select{
+    width:100%; padding:10px 12px; border:1px solid var(--line); border-radius:10px;
+    background:var(--panel2); color:var(--ink);
+  }
+  .btn{
+    border:1px solid var(--line); background:var(--panel2); color:var(--ink); border-radius:10px;
+    padding:10px 18px; font-weight:700; display:inline-flex; align-items:center; justify-content:center; gap:8px;
+    transition:filter .15s, background .15s;
+  }
+  .btn:hover:not(:disabled){filter:brightness(1.05)}
+  .btn.primary{background:var(--blue); border-color:var(--blue); color:var(--blue-ink)}
+  .btn.go{background:var(--teal); border-color:var(--teal); color:#fff}
+  .btn.warn{background:var(--orange); border-color:var(--orange); color:#fff}
+  @media (max-width:900px){ .controls{grid-template-columns:1fr 1fr} .controls .btn{width:100%} }
+  @media (max-width:460px){ .controls{grid-template-columns:1fr} }
+
+  .stats{display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin:16px 0 0}
+  .stat{background:var(--panel2); border:1px solid var(--line); border-radius:12px; padding:12px 14px}
+  .stat .v{font-family:"Archivo",sans-serif; font-weight:800; font-size:1.55rem; line-height:1.1}
+  .stat .k{color:var(--muted); font-size:.84rem; font-weight:600}
+  .stat.ok .v{color:var(--teal)} .stat.ko .v{color:var(--orange)} .stat.done .v{color:var(--blue)}
+  @media (max-width:640px){ .stats{grid-template-columns:1fr 1fr} }
+
+  /* ---------- orders ---------- */
+  .orders-head{display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; margin-bottom:6px}
+  .orders-head h2{margin:0}
+  .order{border:1px solid var(--line); border-radius:12px; padding:15px; margin-top:12px; background:var(--panel)}
+  .order.selected{border-color:var(--teal); box-shadow:0 0 0 2px var(--teal) inset}
+  .order-top{display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; justify-content:space-between}
+  .order-id{font-weight:600; font-size:1.02rem}
+  .order-meta{color:var(--muted); font-size:.9rem}
+  .order-meta b{color:var(--ink)}
+  .pill{display:inline-flex; align-items:center; gap:6px; padding:4px 11px; border-radius:999px; font-size:.82rem; font-weight:700; white-space:nowrap}
+  .pill.ok{background:var(--green-bg); color:var(--green-ink)}
+  .pill.ko{background:var(--amber-bg); color:var(--amber-ink)}
+  .pill.done{background:var(--grey-bg); color:var(--grey-ink)}
+  .pill.prio-alta{background:var(--red-bg); color:var(--red-ink)}
+  .pill.prio-media{background:var(--amber-bg); color:var(--amber-ink)}
+  .pill.prio-bassa{background:var(--grey-bg); color:var(--grey-ink)}
+  .lines{margin:12px 0 4px; border-top:1px dashed var(--line)}
+  .line-row{
+    display:grid; grid-template-columns:1.6fr .9fr .9fr .9fr; gap:8px 14px; padding:9px 2px;
+    border-bottom:1px dashed var(--line); font-size:.93rem; align-items:baseline;
+  }
+  .line-row .mat b{display:block; font-weight:600}
+  .line-row .mat span{color:var(--muted); font-size:.83rem}
+  .line-row .lab{display:block; color:var(--muted); font-size:.74rem; font-weight:700; text-transform:uppercase; letter-spacing:.04em}
+  .line-row .short{color:var(--amber-ink); font-weight:700}
+  .line-row .missing{color:var(--red-ink); font-weight:700}
+  @media (max-width:640px){
+    .line-row{grid-template-columns:1fr 1fr}
+    .line-row .mat{grid-column:1 / -1}
+  }
+  .order-foot{display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; margin-top:12px}
+  .reason{color:var(--amber-ink); font-weight:600; font-size:.92rem}
+  .reason.ok{color:var(--green-ink)} .reason.done{color:var(--grey-ink)}
+  .sel-btn{min-width:150px}
+  .sel-btn[aria-pressed="true"]{background:var(--teal); border-color:var(--teal); color:#fff}
+  .empty{border:1px dashed var(--line); border-radius:12px; padding:22px; text-align:center; color:var(--muted); margin-top:12px}
+
+  /* ---------- sticky action bar ---------- */
+  .actionbar{
+    display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between;
+    background:var(--panel); border:1px solid var(--line); border-radius:var(--radius);
+    box-shadow:var(--shadow); padding:14px 16px; margin:0 0 18px;
+  }
+  .actionbar .summary{font-weight:700}
+  .actionbar .summary span{color:var(--muted); font-weight:600; display:block; font-size:.88rem}
+  .actionbar .btn{padding:12px 22px; font-size:1rem}
+  @media (max-width:560px){ .actionbar .btn{width:100%} .actionbar .summary{width:100%} }
+
+  /* ---------- picking ---------- */
+  .pick-head{display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between}
+  .pill.partial{background:var(--amber-bg); color:var(--amber-ink)}
+  .reason.partial{color:var(--amber-ink)}
+  .avail-dot{display:inline-block; width:12px; height:12px; border-radius:50%; flex:none; vertical-align:-1px; margin-right:7px}
+  .avail-dot.green{background:#1a9e54; box-shadow:0 0 0 2px var(--green-bg)}
+  .avail-dot.red{background:#d92d20; box-shadow:0 0 0 2px var(--red-bg)}
+  .avail-lab{font-size:.82rem; font-weight:700}
+  .avail-lab.ok{color:var(--green-ink)} .avail-lab.ko{color:var(--red-ink)}
+  .missing-flow{display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:12px 0 4px}
+  .mstep{display:inline-flex; align-items:center; gap:7px; padding:6px 12px; border-radius:999px; background:var(--panel); border:1px solid var(--line); font-size:.85rem; font-weight:700; color:var(--muted)}
+  .mstep.on{border-color:var(--orange); color:var(--amber-ink)}
+  .mstep.done{background:var(--green-bg); color:var(--green-ink); border-color:transparent}
+  .missing-actions{display:flex; flex-wrap:wrap; gap:10px; margin-top:12px}
+  @media (max-width:560px){ .missing-actions .btn{width:100%} }
+
+
+  /* ---------- tablet: copia commissione digitale ---------- */
+  .tablet{
+    max-width:880px; margin:20px auto 6px; background:#101820; border:1px solid #2b3d4f;
+    border-radius:30px; padding:16px; box-shadow:0 22px 44px rgba(16,24,32,.28);
+  }
+  .tablet-screen{background:var(--panel2); border-radius:18px; overflow:hidden}
+  .tablet-status{
+    display:flex; flex-wrap:wrap; gap:6px 14px; align-items:center; justify-content:space-between;
+    background:var(--blue); color:var(--blue-ink); padding:10px 18px; font-size:.86rem; font-weight:700;
+  }
+  .tablet-status .received{display:inline-flex; align-items:center; gap:7px}
+  .tablet-status .received::before{content:""; width:9px; height:9px; border-radius:50%; background:#35d07f}
+  .tablet-body{padding:18px}
+  .tablet-notif{
+    display:flex; gap:12px; align-items:flex-start; background:var(--green-bg); color:var(--green-ink);
+    border-radius:14px; padding:13px 15px; font-size:.95rem;
+  }
+  .tablet-notif b{display:block; font-size:1rem}
+  .tablet-notif svg{flex:none; margin-top:2px}
+  .comm-head{display:flex; flex-wrap:wrap; gap:8px 14px; align-items:flex-start; justify-content:space-between; margin:16px 0 4px}
+  .comm-head h3{margin:0; font-family:"Archivo",sans-serif; font-size:1.35rem; line-height:1.2}
+  .comm-head .m-meta{color:var(--muted); font-size:.9rem; margin:3px 0 0}
+  .comm-code{background:var(--grey-bg); color:var(--grey-ink); border-radius:9px; padding:6px 11px; font-weight:700; font-size:.88rem; white-space:nowrap}
+  .progress-row{display:flex; flex-wrap:wrap; gap:6px 14px; align-items:baseline; justify-content:space-between; margin:14px 0 7px; font-weight:700}
+  .progress-row .p-state{color:var(--muted); font-size:.9rem; font-weight:600}
+  .progress{height:16px; border-radius:999px; background:var(--grey-bg); overflow:hidden}
+  .progress-fill{height:100%; background:var(--teal); border-radius:999px; transition:width .35s ease}
+  .tablet-section{margin:20px 0 2px; font-family:"Archivo",sans-serif; font-size:1.08rem; display:flex; flex-wrap:wrap; gap:8px; align-items:center}
+  .tablet-hint{color:var(--muted); font-size:.9rem; margin:2px 0 4px}
+  .tap-row{
+    display:grid; grid-template-columns:56px 118px 1fr auto; gap:6px 14px;
+    align-items:center; min-height:88px; padding:13px 16px; margin-top:10px;
+    background:var(--panel); border:2px solid var(--line); border-radius:16px; color:var(--ink);
+  }
+  .check-btn{
+    width:52px; height:52px; min-height:52px; padding:0; border:none; background:transparent;
+    display:grid; place-items:center; border-radius:14px;
+  }
+  .check-btn:disabled{cursor:not-allowed; opacity:.45}
+  .tap-row .check{
+    width:42px; height:42px; border-radius:11px; border:3px solid var(--muted); background:var(--panel);
+    display:grid; place-items:center; font-size:1.35rem; font-weight:800; color:transparent; line-height:1;
+  }
+  .tap-row .t-loc{font-family:"Archivo",sans-serif; font-weight:800; font-size:1.28rem; letter-spacing:.01em}
+  .tap-row .t-mat b{display:block; font-size:1.02rem; line-height:1.3}
+  .tap-row .t-mat span{color:var(--muted); font-size:.85rem}
+  .qty-edit{display:flex; flex-direction:column; gap:4px; align-items:flex-end}
+  .qty-lab{font-size:.72rem; font-weight:800; text-transform:uppercase; letter-spacing:.05em; color:var(--muted)}
+  .stepper{display:flex; align-items:center; gap:6px}
+  .step-btn{
+    width:46px; height:50px; min-height:50px; border-radius:12px; border:2px solid var(--line);
+    background:var(--panel2); color:var(--ink); font-size:1.35rem; font-weight:800; line-height:1;
+  }
+  .step-btn:disabled{opacity:.35}
+  .qty-input{
+    width:76px; height:50px; min-height:50px; text-align:center; border:2px solid var(--line);
+    border-radius:12px; background:var(--panel); color:var(--ink);
+    font-family:"Archivo",sans-serif; font-weight:800; font-size:1.18rem;
+  }
+  .qty-input:disabled{opacity:.55}
+  .qty-of{font-weight:700; color:var(--muted); white-space:nowrap}
+  .tap-row.picked{border-color:var(--teal); background:var(--green-bg)}
+  .tap-row.picked .check{background:var(--teal); border-color:var(--teal); color:#fff}
+  .tap-row.picked .t-mat b{text-decoration:line-through}
+  .tap-row.partial{border-color:var(--orange)}
+  .tap-row.partial .check{border-color:var(--orange); color:var(--orange)}
+  .tap-row.locked{opacity:.82}
+  .missing-card{background:var(--amber-bg); border:2px solid var(--orange); border-radius:16px; padding:15px 16px; margin-top:18px}
+  .missing-card .tablet-section{margin-top:0; color:var(--amber-ink)}
+  .missing-card .tablet-hint{color:var(--amber-ink)}
+  .missing-card .tap-row{border-color:transparent}
+  .missing-card .tap-row.picked{border-color:var(--teal)}
+  .missing-card .tap-row.partial{border-color:var(--orange)}
+  .complete-banner{
+    margin-top:18px; background:var(--teal); color:#fff; border-radius:14px; padding:15px 17px;
+    font-weight:800; font-size:1.05rem; text-align:center;
+  }
+  .partial-banner{
+    margin-top:18px; background:var(--grey-bg); color:var(--grey-ink); border-radius:14px;
+    padding:13px 16px; font-weight:700; text-align:center;
+  }
+  @media (max-width:640px){
+    .tablet{padding:9px; border-radius:22px}
+    .tablet-body{padding:14px 12px}
+    .tap-row{grid-template-columns:52px 1fr; grid-template-areas:"check loc" "check mat" "qty qty"; padding:12px; row-gap:4px}
+    .tap-row .check-btn{grid-area:check} .tap-row .t-loc{grid-area:loc} .tap-row .t-mat{grid-area:mat}
+    .qty-edit{grid-area:qty; align-items:flex-start; margin-top:6px}
+  }
+
+
+  /* ---------- operatori, board, storico, codice ---------- */
+  .op-bar{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:16px 0 6px}
+  .op-btn{display:flex; gap:12px; align-items:center; text-align:left; padding:13px 15px; border-radius:14px;
+    border:2px solid var(--line); background:var(--panel); color:var(--ink)}
+  .op-btn .avatar{flex:none; width:46px; height:46px; border-radius:50%; display:grid; place-items:center;
+    font-family:"Archivo",sans-serif; font-weight:800; font-size:1.15rem; color:#fff}
+  .op-btn.op-tu .avatar{background:var(--teal)} .op-btn.op-collega .avatar{background:var(--orange)}
+  .op-btn b{display:block; font-size:1.02rem; line-height:1.25}
+  .op-btn span{color:var(--muted); font-size:.85rem}
+  .op-btn[aria-pressed="true"]{border-color:var(--ink); box-shadow:var(--shadow)}
+  .op-btn.op-tu[aria-pressed="true"]{background:var(--green-bg)}
+  .op-btn.op-collega[aria-pressed="true"]{background:var(--amber-bg)}
+  @media (max-width:560px){ .op-bar{grid-template-columns:1fr} }
+  .sim-actions{display:flex; flex-wrap:wrap; gap:10px; margin:12px 0 4px}
+  @media (max-width:560px){ .sim-actions .btn{width:100%} }
+  .guide{list-style:none; margin:14px 0 4px; padding:0; display:grid; grid-template-columns:repeat(5,1fr); gap:8px}
+  .guide li{border:1px solid var(--line); border-radius:12px; padding:10px 12px; background:var(--panel2);
+    font-size:.86rem; color:var(--muted); line-height:1.4}
+  .guide li b{display:block; color:var(--ink); font-size:.9rem}
+  .guide li .g-n{display:inline-grid; place-items:center; width:24px; height:24px; border-radius:7px;
+    background:var(--grey-bg); color:var(--grey-ink); font-weight:800; font-family:"Archivo",sans-serif; margin-bottom:6px}
+  .guide li.done{border-color:var(--teal); color:var(--green-ink); background:var(--green-bg)}
+  .guide li.done .g-n{background:var(--teal); color:#fff}
+  @media (max-width:900px){ .guide{grid-template-columns:1fr 1fr} }
+  @media (max-width:480px){ .guide{grid-template-columns:1fr} }
+  .board{display:grid; grid-template-columns:1fr 1fr; gap:12px; margin:14px 0 2px}
+  @media (max-width:700px){ .board{grid-template-columns:1fr} }
+  .board-card{border:2px solid var(--line); border-radius:16px; padding:15px; background:var(--panel)}
+  .board-card.active{border-color:var(--blue); box-shadow:var(--shadow)}
+  .board-card.owner-tu{border-top:8px solid var(--teal)}
+  .board-card.owner-collega{border-top:8px solid var(--orange)}
+  .board-card.owner-none{border-top:8px solid var(--line)}
+  .board-card h3{margin:0 0 2px; font-family:"Archivo",sans-serif; font-size:1.2rem}
+  .board-card .b-meta{color:var(--muted); font-size:.88rem; margin:0 0 10px}
+  .owner-badge{display:inline-flex; align-items:center; gap:7px; padding:5px 12px; border-radius:999px;
+    font-weight:800; font-size:.86rem}
+  .owner-badge.tu{background:var(--green-bg); color:var(--green-ink)}
+  .owner-badge.collega{background:var(--amber-bg); color:var(--amber-ink)}
+  .owner-badge.none{background:var(--grey-bg); color:var(--grey-ink)}
+  .owner-badge .avatar{width:22px; height:22px; border-radius:50%; display:grid; place-items:center;
+    color:#fff; font-size:.72rem; font-family:"Archivo",sans-serif}
+  .owner-badge.tu .avatar{background:var(--teal)} .owner-badge.collega .avatar{background:var(--orange)}
+  .owner-badge.none .avatar{background:var(--muted)}
+  .board-actions{display:flex; flex-wrap:wrap; gap:8px; margin-top:12px}
+  .board-actions .btn{flex:1; min-width:140px}
+  .lock-banner{margin-top:16px; background:var(--red-bg); color:var(--red-ink); border-radius:14px;
+    padding:14px 16px; font-weight:700}
+  .claim-banner{margin-top:16px; background:var(--amber-bg); color:var(--amber-ink); border-radius:14px;
+    padding:14px 16px}
+  .claim-banner .btn{margin-top:10px; width:100%; padding:14px; font-size:1.05rem}
+  .mine-banner{margin-top:16px; background:var(--green-bg); color:var(--green-ink); border-radius:14px;
+    padding:12px 16px; font-weight:700; display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between}
+  .hist-filters{display:grid; grid-template-columns:1fr 1fr; gap:12px; margin:0 0 6px}
+  @media (max-width:560px){ .hist-filters{grid-template-columns:1fr} }
+  .hist-row{display:grid; grid-template-columns:1.5fr .9fr 1.1fr 1fr 1.2fr .8fr; gap:8px 14px;
+    padding:12px 4px; border-bottom:1px dashed var(--line); font-size:.93rem; align-items:baseline}
+  .hist-row.head{font-size:.74rem; font-weight:800; text-transform:uppercase; letter-spacing:.05em; color:var(--muted)}
+  .hist-row .lab{display:none}
+  @media (max-width:760px){
+    .hist-row{grid-template-columns:1fr 1fr}
+    .hist-row.head{display:none}
+    .hist-row .lab{display:block; color:var(--muted); font-size:.72rem; font-weight:800; text-transform:uppercase; letter-spacing:.04em}
+    .hist-row .h-cust{grid-column:1 / -1}
+  }
+  .code-grid{display:grid; grid-template-columns:1fr 1fr; gap:18px; align-items:start}
+  @media (max-width:860px){ .code-grid{grid-template-columns:1fr} }
+  .inspector{background:#101820; color:#c9e7d8; border-radius:14px; padding:16px; font-size:.82rem;
+    line-height:1.6; overflow:auto; white-space:pre-wrap; word-break:break-word; margin:0}
+  .code-box{background:var(--panel2); border:1px solid var(--line); border-radius:12px; padding:4px 14px 10px}
+  .hard-grid{display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:16px}
+  @media (max-width:700px){ .hard-grid{grid-template-columns:1fr} }
+  .hard-card{border:1px solid var(--line); border-radius:14px; padding:14px 16px; background:var(--panel2)}
+  .hard-card b{display:block; margin-bottom:4px}
+  .hard-card span{color:var(--muted); font-size:.92rem}
+
+  /* ---------- log + info ---------- */
+  .cols{display:grid; grid-template-columns:1.25fr 1fr; gap:18px}
+  @media (max-width:860px){ .cols{grid-template-columns:1fr} }
+  .log{list-style:none; margin:0; padding:0; max-height:340px; overflow:auto}
+  .log li{display:flex; gap:12px; padding:9px 2px; border-bottom:1px dashed var(--line); font-size:.92rem; align-items:baseline}
+  .log time{flex:none; color:var(--muted); font-size:.82rem}
+  .log .tag{flex:none; font-size:.72rem; font-weight:800; padding:2px 8px; border-radius:6px; text-transform:uppercase; letter-spacing:.04em}
+  .tag.info{background:var(--grey-bg); color:var(--grey-ink)}
+  .tag.ok{background:var(--green-bg); color:var(--green-ink)}
+  .tag.warn{background:var(--amber-bg); color:var(--amber-ink)}
+  details{border:1px solid var(--line); border-radius:12px; padding:12px 14px; margin-top:14px; background:var(--panel2)}
+  summary{font-weight:700; cursor:pointer; min-height:32px; display:flex; align-items:center}
+  pre{overflow:auto; white-space:pre-wrap; word-break:break-word; font-size:.82rem; line-height:1.55; margin:10px 0 2px; color:var(--ink)}
+  .arch{list-style:none; margin:0; padding:0; counter-reset:a}
+  .arch li{padding:10px 0 10px 42px; position:relative; border-bottom:1px dashed var(--line); font-size:.95rem}
+  .arch li:last-child{border-bottom:none}
+  .arch li::before{
+    counter-increment:a; content:counter(a); position:absolute; left:0; top:9px;
+    width:28px; height:28px; border-radius:8px; background:var(--grey-bg); color:var(--grey-ink);
+    display:grid; place-items:center; font-weight:800; font-family:"Archivo",sans-serif; font-size:.9rem;
+  }
+  .arch b{display:block}
+  .arch span{color:var(--muted); font-size:.9rem}
+  .note{background:var(--amber-bg); color:var(--amber-ink); border-radius:12px; padding:13px 15px; font-size:.93rem; margin-top:14px}
+  .chips{display:flex; flex-wrap:wrap; gap:8px; margin-top:10px}
+  .chip{background:var(--grey-bg); color:var(--grey-ink); border-radius:999px; padding:5px 12px; font-size:.85rem; font-weight:700}
+  footer{color:var(--muted); font-size:.88rem; text-align:center; padding:8px 0 4px}
+
+  /* ---------- modal ---------- */
+  .overlay{
+    position:fixed; inset:0; background:rgba(10,18,26,.55); z-index:50;
+    display:none; align-items:center; justify-content:center; padding:18px;
+    padding-bottom:calc(18px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+  }
+  .overlay.open{display:flex}
+  .modal{background:var(--panel); color:var(--ink); border-radius:16px; max-width:520px; width:100%; padding:22px; box-shadow:var(--shadow); max-height:88vh; overflow:auto}
+  .modal h2{font-family:"Archivo",sans-serif; margin:0 0 8px; font-size:1.3rem}
+  .modal p{color:var(--muted); margin:0 0 12px}
+  .modal ul{margin:0 0 14px; padding-left:20px}
+  .modal .row{display:flex; flex-wrap:wrap; gap:10px; justify-content:flex-end; margin-top:16px}
+  @media (max-width:480px){ .modal .row .btn{flex:1} }
+
+  @media print{
+    body{background:#fff}
+    .intro,.flow,.panel.controls-panel,.panel.orders-panel,.actionbar,.cols,footer,.no-print,.missing-actions{display:none!important}
+    .panel{box-shadow:none; border:none; padding:0}
+    .tablet{box-shadow:none; break-inside:avoid}
+    .wrap{max-width:none; padding:0}
+  }
+</style>
+</head>
+<body>
+<main class="wrap">
+
+  <header class="intro">
+    <h1>Ordini da <span class="sap">SAP</span> a <span class="rep">Replica</span>, in simulazione</h1>
+    <p>Scegli la data e premi <b>un solo pulsante</b>: il sistema flagga in SAP tutti i clienti da evadere
+       di quella data — pallino verde e pallino rosso — li passa a Replica e manda la <b>copia commissione
+       direttamente sul tablet</b> del magazziniere, niente carta: lista di prelievo con la merce
+       disponibile e, ben distinta nella stessa schermata, la lista <b>Mancanti</b> per gli articoli non a
+       giacenza. Sul tablet spunti gli articoli man mano che componi la pedana, correggi le quantità
+       prelevate e la completi quando la produzione carica i mancanti. E ora puoi anche <b>distinguere i
+       clienti tra te e un collega</b>: ognuno prende in carico la sua commissione, il sistema <b>blocca il
+       doppione</b> se il collega prova a prendere la tua, e nello <b>storico</b> ritrovi quale cliente è
+       stato terminato, per quale data e da chi. In fondo trovi pure <b>il codice che sta girando</b>,
+       con lo stato vivo del programma: non è più solo una schermata. Dati inventati, senza AI esterna.</p>
+    <div class="badges">
+      <span class="badge"><span class="dot"></span>Dati 100% simulati</span>
+      <span class="badge"><span class="dot blue"></span>Nessun collegamento a SAP o Replica reali</span>
+      <span class="badge"><span class="dot teal"></span>Un click: flagga, trasferisce, invia al tablet</span>
+      <span class="badge"><span class="dot blue"></span>Due operatori: niente doppioni sullo stesso cliente</span>
+      <span class="badge"><span class="dot"></span>Storico per cliente, data e operatore</span>
+    </div>
+  </header>
+
+  <section class="flow" aria-label="Fasi del flusso">
+    <div class="step active" id="step1"><div class="n">1</div><div><b>Scegli la data</b><span>Magazzino e priorità, poi un click</span></div></div>
+    <div class="step" id="step2"><div class="n">2</div><div><b>Flagga in SAP</b><span>Tutti i clienti da evadere, verdi e rossi</span></div></div>
+    <div class="step" id="step3"><div class="n">3</div><div><b>Passa a Replica</b><span>Trasferimento automatico, niente duplicati</span></div></div>
+    <div class="step" id="step4"><div class="n">4</div><div><b>Invia al tablet</b><span>Copia commissione digitale, niente carta</span></div></div>
+  </section>
+
+  <section class="panel controls-panel auto-panel" aria-labelledby="h-controls">
+    <h2 id="h-controls">Evasione automatica a un click</h2>
+    <p class="sub">Prova già impostata: <b>14 dicembre 2026, magazzino MAG01</b>. Con un click il sistema
+       flagga in SAP i clienti da evadere di quella data — anche quello con pallino rosso: la pedana parte
+       con il disponibile e la lista Mancanti — li passa a Replica e invia la copia commissione sul tablet. Viene escluso
+       solo l'ordine bloccato per ubicazione mancante, e te lo segnala.</p>
+    <form class="controls" id="search-form">
+      <div class="field">
+        <label for="f-date">Data ordini</label>
+        <input type="date" id="f-date" value="2026-12-14" min="2026-12-14" max="2026-12-16" required>
+      </div>
+      <div class="field">
+        <label for="f-wh">Magazzino</label>
+        <select id="f-wh">
+          <option value="MAG01" selected>MAG01 — Magazzino principale</option>
+          <option value="MAG02">MAG02 — Magazzino secondario</option>
+          <option value="ALL">Tutti i magazzini</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="f-prio">Priorità</label>
+        <select id="f-prio">
+          <option value="ALL" selected>Tutte</option>
+          <option value="Alta">Alta</option>
+          <option value="Media">Media</option>
+          <option value="Bassa">Bassa</option>
+        </select>
+      </div>
+    </form>
+    <div class="auto-actions">
+      <button type="button" class="btn go mega" id="btn-auto">Esegui tutto con un click
+        <span>Flagga in SAP → passa a Replica → copia commissione sul tablet</span></button>
+      <button type="submit" form="search-form" class="btn">Solo cerca in SAP (a mano)</button>
+      <button type="button" class="btn" id="btn-reset">Azzera demo</button>
+    </div>
+    <ol class="auto-steps" id="auto-steps" aria-label="Avanzamento automazione">
+      <li data-astep="1"><span class="a-n">1</span><div><b>Legge in SAP i clienti da evadere</b><span class="auto-detail">Ordini della data scelta</span></div><span class="a-state">In attesa</span></li>
+      <li data-astep="2"><span class="a-n">2</span><div><b>Flagga tutto in SAP</b><span class="auto-detail">Pallino verde e pallino rosso: si flagga comunque</span></div><span class="a-state">In attesa</span></li>
+      <li data-astep="3"><span class="a-n">3</span><div><b>Passa tutto a Replica</b><span class="auto-detail">Trasferimento automatico, protezione anti-duplicazione</span></div><span class="a-state">In attesa</span></li>
+      <li data-astep="4"><span class="a-n">4</span><div><b>Invia la copia commissione al tablet</b><span class="auto-detail">Notifica sul tablet, niente stampa: lista di prelievo e lista Mancanti distinte</span></div><span class="a-state">In attesa</span></li>
+    </ol>
+    <p class="auto-status" id="auto-status" aria-live="polite"></p>
+    <div class="stats" aria-live="polite">
+      <div class="stat"><div class="v" id="st-found">–</div><div class="k">Ordini trovati</div></div>
+      <div class="stat ok"><div class="v" id="st-ready">–</div><div class="k">Pronti al trasferimento</div></div>
+      <div class="stat ko"><div class="v" id="st-blocked">–</div><div class="k">Bloccati dai controlli</div></div>
+      <div class="stat done"><div class="v" id="st-sent">0</div><div class="k">Già in Replica (sessione)</div></div>
+    </div>
+  </section>
+
+  <section class="panel orders-panel" aria-labelledby="h-orders">
+    <div class="orders-head">
+      <h2 id="h-orders">Ordini SAP della data</h2>
+      <button type="button" class="btn" id="btn-select-all">Flagga tutto</button>
+    </div>
+    <p class="sub" id="orders-sub">Come in SAP: <span class="avail-dot green" aria-hidden="true"></span>pallino verde =
+       articolo disponibile, <span class="avail-dot red" aria-hidden="true"></span>pallino rosso = articolo non
+       disponibile. Si flagga tutto comunque e si trasferisce tutto a Replica: la parte disponibile va nella
+       lista di prelievo della copia commissione sul tablet, quella mancante nella lista Mancanti.
+       Restano esclusi solo gli ordini con stato SAP non rilasciato o ubicazione mancante.</p>
+    <div id="orders" aria-live="polite"></div>
+  </section>
+
+  <div class="actionbar" id="actionbar">
+    <div class="summary" id="sel-summary">Nessun ordine selezionato
+      <span>Usa il pulsante a un click qui sopra, oppure flagga a mano.</span>
+    </div>
+    <button type="button" class="btn go" id="btn-transfer" disabled>Conferma e trasferisci a Replica</button>
+  </div>
+
+  <section class="panel" id="picking-panel" aria-labelledby="h-picking">
+    <div class="pick-head">
+      <div>
+        <h2 id="h-picking">Tablet, operatori e clienti distinti</h2>
+        <p class="sub" style="margin-bottom:0">Appena Replica riceve gli ordini, ogni copia commissione arriva
+           sui tablet con una notifica — nessuna stampa. <b>Come si distinguono i clienti?</b> Ogni commissione
+           ha nome cliente, codice ordine e data ben grandi, e soprattutto <b>un solo operatore la prende in
+           carico</b>: da quel momento è “sua”, con il suo colore, e l'altro la vede in sola lettura.
+           Se il collega prova a prendere lo stesso cliente, il sistema lo <b>blocca</b>. Prova tu stesso:
+           cambia operatore qui sotto — è come avere in mano l'altro tablet.</p>
+      </div>
+      <button type="button" class="btn no-print" id="btn-download" disabled>Scarica copia digitale (.txt)</button>
+    </div>
+    <p class="sub" style="margin:16px 0 0"><b>Chi sta usando il tablet adesso?</b>
+       Cambiare operatore simula due tablet veri, uno per magazziniere.</p>
+    <div class="op-bar" role="group" aria-label="Operatore che usa il tablet">
+      <button type="button" class="op-btn op-tu" id="op-tu" aria-pressed="true">
+        <span class="avatar" aria-hidden="true">G</span>
+        <span><b>Tu · Giandomenico</b><span>Tablet TABLET-MAG-01 · colore verde</span></span>
+      </button>
+      <button type="button" class="op-btn op-collega" id="op-collega" aria-pressed="false">
+        <span class="avatar" aria-hidden="true">C</span>
+        <span><b>Collega (simulato)</b><span>Tablet TABLET-MAG-02 · colore arancio</span></span>
+      </button>
+    </div>
+    <div class="sim-actions">
+      <button type="button" class="btn warn" id="btn-colleague-work" disabled>Simula: il collega prende un altro cliente e lavora</button>
+      <button type="button" class="btn" id="btn-colleague-steal" disabled>Simula: il collega prova a prendere il TUO cliente</button>
+    </div>
+    <ol class="guide" id="guide-steps" aria-label="Prova guidata"></ol>
+    <div id="mission-board" aria-live="polite"></div>
+    <div id="picking" aria-live="polite">
+      <div class="empty">Nessuna copia commissione sul tablet ancora. Premi “Esegui tutto con un click” e qui comparirà il tablet con la commissione ricevuta: lista di prelievo ed eventuale lista Mancanti da spuntare.</div>
+    </div>
+    <details class="no-print">
+      <summary>Payload di interfaccia inviato a Replica (simulato)</summary>
+      <pre class="mono" id="payload">Nessun trasferimento ancora effettuato.</pre>
+    </details>
+  </section>
+
+
+  <section class="panel" id="history-panel" aria-labelledby="h-history">
+    <h2 id="h-history">Storico: quale cliente è stato terminato, per quale data</h2>
+    <p class="sub">Ogni commissione resta registrata con cliente, <b>data dell'ordine</b>, operatore che
+       l'ha presa in carico e <b>data e ora in cui è stata terminata</b>. Filtra per data o per operatore
+       per ritrovare subito chi ha chiuso cosa. Finché una commissione non è completa, qui vedi a che
+       punto è: da prendere, in lavorazione o in attesa dei mancanti.</p>
+    <div class="hist-filters">
+      <div class="field">
+        <label for="hist-date-filter">Data ordine</label>
+        <select id="hist-date-filter"><option value="ALL">Tutte le date</option></select>
+      </div>
+      <div class="field">
+        <label for="hist-op-filter">Operatore</label>
+        <select id="hist-op-filter">
+          <option value="ALL">Tutti</option>
+          <option value="tu">Tu · Giandomenico</option>
+          <option value="collega">Collega (simulato)</option>
+          <option value="none">Non ancora presa in carico</option>
+        </select>
+      </div>
+    </div>
+    <div id="history-list" aria-live="polite"></div>
+  </section>
+
+  <section class="panel" id="code-panel" aria-labelledby="h-code">
+    <h2 id="h-code">Sotto il cofano: il codice che sta girando davvero</h2>
+    <p class="sub">Avevi ragione: una schermata ferma non serve a niente. Qui sotto, a sinistra, vedi lo
+       <b>stato vivo</b> del programma: è la memoria del prototipo in questo momento, e cambia a ogni
+       click — presa in carico, spunta, blocco del doppione, completamento. A destra trovi i pezzi di
+       codice veri che producono quei cambiamenti, spiegati uno per uno. È lo stesso JavaScript di questa
+       pagina, solo ripulito dai dettagli grafici.</p>
+    <div class="code-grid">
+      <div>
+        <h3 style="margin:0 0 8px;font-family:Archivo,sans-serif">Stato vivo (si aggiorna a ogni azione)</h3>
+        <pre class="inspector mono" id="state-inspector">Avvio…</pre>
+        <p class="sub" style="margin:10px 0 0" id="last-event"></p>
+        <div class="note"><b>Onestà tecnica:</b> questo stato vive nella memoria del browser. Ricarichi la
+          pagina e si azzera, perché qui non c'è un server. In azienda lo stesso stato starebbe nel
+          database di Replica (o in un servizio collegato con l'autorizzazione IT): così i due tablet
+          veri vedrebbero sempre la stessa verità, anche spegnendosi e riaccendendosi.</div>
+      </div>
+      <div>
+        <details open>
+          <summary>1 · Lo stato: la “verità” del programma</summary>
+          <p class="sub" style="margin-top:8px">Tutto il prototipo ruota intorno a pochi dati in memoria.
+             La schermata non “sa” niente da sola: si limita a disegnare questo stato. Quando clicchi,
+             il codice modifica lo stato e ridisegna. È il concetto più importante da portare in IT:
+             <b>stato → schermata</b>, mai il contrario.</p>
+          <pre class="mono">var missions = [];        // le commissioni arrivate da Replica
+var currentOperator = "tu"; // chi ha in mano il tablet adesso
+
+// ogni missione ricorda, tra l'altro:
+{
+  order:      { customer: "Cliente Alfa", date: "2026-12-14" },
+  assignedTo: null,       // null = libera, "tu" / "collega" = presa
+  claimedAt:  null,       // quando è stata presa in carico
+  pickedQty:  {},         // quantità spuntate, articolo per articolo
+  completedAt: null,      // quando è stata terminata (storico!)
+  completedBy: null
+}</pre>
+        </details>
+        <details>
+          <summary>2 · Il blocco anti-doppione (il tuo “e se il collega prende il mio cliente?”)</summary>
+          <p class="sub" style="margin-top:8px">La regola è una sola riga di logica: se la commissione ha
+             già un operatore, il secondo viene rifiutato e il rifiuto viene registrato. Provala con il
+             pulsante “il collega prova a prendere il TUO cliente”: è questa funzione che risponde no.</p>
+          <pre class="mono">function claimMission(mission, operatorId) {
+  if (mission.assignedTo &amp;&amp; mission.assignedTo !== operatorId) {
+    log("warn", "Bloccato: già in carico a " + mission.assignedTo);
+    return false;               // &lt;-- il doppione muore qui
+  }
+  mission.assignedTo = operatorId;
+  mission.claimedAt  = nowTime();
+  return true;
+}</pre>
+        </details>
+        <details>
+          <summary>3 · La spunta dell'articolo e la quantità parziale</summary>
+          <p class="sub" style="margin-top:8px">Spuntare non è “colorare una casella”: è scrivere una
+             quantità nello stato, sempre limitata tra 0 e la quantità richiesta. La barra di avanzamento,
+             lo storico e il completamento si ricalcolano da quel numero.</p>
+          <pre class="mono">function setPicked(mission, line, value) {
+  value = Math.max(0, Math.min(line.qty, value)); // mai oltre il richiesto
+  mission.pickedQty[line.mat] = value;
+  updateCompletion(mission);  // se tutto è prelevato: chiude e storicizza
+  renderPicking();            // ridisegna tablet, board e storico
+}</pre>
+        </details>
+        <details>
+          <summary>4 · Disponibile e Mancanti: la separazione</summary>
+          <p class="sub" style="margin-top:8px">È il cuore del tuo flusso reale: in SAP il pallino rosso non
+             blocca niente, si flagga tutto. Il codice spezza ogni riga in “c'è” e “manca”, e le due liste
+             finiscono distinte sulla stessa copia commissione del tablet.</p>
+          <pre class="mono">function splitOrder(order) {
+  var avail = [], missing = [];
+  order.lines.forEach(function (l) {
+    var a = Math.min(l.qty, l.stock);  // quanto c'è davvero
+    var m = l.qty - a;                 // quanto manca
+    if (a &gt; 0) avail.push(  { mat: l.mat, qty: a, loc: l.loc });
+    if (m &gt; 0) missing.push({ mat: l.mat, qty: m, loc: l.loc });
+  });
+  return { avail: avail, missing: missing };
+}</pre>
+        </details>
+        <details>
+          <summary>5 · Lo storico: chiudere una commissione</summary>
+          <p class="sub" style="margin-top:8px">Appena l'ultima quantità arriva al totale, il programma
+             scrive data, ora e operatore sulla missione. È quel timbro che ritrovi nella tabella dello
+             storico qui sopra — in azienda sarebbe una riga salvata nel database, non cancellabile.</p>
+          <pre class="mono">function updateCompletion(mission) {
+  if (totalPicked(mission) &gt;= totalQty(mission)
+      &amp;&amp; !mission.completedAt) {
+    mission.completedAt = new Date().toLocaleString("it-IT");
+    mission.completedBy = mission.assignedTo;
+    log("ok", "Terminata: " + mission.order.customer);
+  }
+}</pre>
+        </details>
+      </div>
+    </div>
+    <h3 style="margin:22px 0 4px;font-family:Archivo,sans-serif">La parte davvero difficile, in parole oneste</h3>
+    <p class="sub">Sei laureato in ingegneria informatica, quindi niente favole: ecco dove un sistema vero
+       diventa più duro di questo prototipo — ed è esattamente il lavoro di un profilo IT.</p>
+    <div class="hard-grid">
+      <div class="hard-card"><b>La corsa tra due tablet (race condition)</b>
+        <span>Qui i due operatori sono simulati nella stessa pagina, quindi il blocco è facile. Con due
+        tablet veri, entrambi potrebbero premere “prendi in carico” nello stesso millisecondo: serve che
+        il server assegni la commissione in una <b>transazione atomica</b> sul database, così vince uno
+        solo e l'altro riceve il rifiuto. È il pezzo più delicato di tutto il sistema.</span></div>
+      <div class="hard-card"><b>Non perdere mai una spunta</b>
+        <span>Se il Wi-Fi cade in mezzo al magazzino, la spunta deve restare sul tablet e partire appena
+        torna la rete, senza duplicarsi. Per questo ogni invio porta una <b>chiave di idempotenza</b>
+        (la vedi nel payload qui sopra): se lo stesso messaggio arriva due volte, il server lo riconosce
+        e lo scarta.</span></div>
+      <div class="hard-card"><b>Chi sei, davvero (autenticazione)</b>
+        <span>Qui “Tu” e “Collega” sono due pulsanti. In azienda ogni magazziniere avrebbe il suo accesso
+        personale e il sistema saprebbe chi ha spuntato cosa senza fidarsi del tablet: è ciò che rende
+        lo storico una prova, e richiede l'IT per account e permessi minimi.</span></div>
+      <div class="hard-card"><b>Il collegamento a SAP e Replica</b>
+        <span>Il prototipo inventa i dati. Quello vero li riceve solo tramite l'<b>interfaccia autorizzata</b>
+        dall'azienda (API, OData, IDoc…): formati da concordare, ambiente di test, gestione degli errori
+        quando SAP risponde male. La logica che hai provato qui resta la stessa: cambia solo da dove
+        arrivano i dati e dove viene salvato lo stato.</span></div>
+    </div>
+  </section>
+
+  <div class="cols">
+    <section class="panel" aria-labelledby="h-log">
+      <h2 id="h-log">Registro operazioni</h2>
+      <p class="sub">Ogni azione viene registrata: in azienda è la prova di chi ha fatto cosa, e quando.</p>
+      <ul class="log" id="log" aria-live="polite"></ul>
+    </section>
+
+    <section class="panel" aria-labelledby="h-arch">
+      <h2 id="h-arch">Come funzionerebbe in azienda</h2>
+      <p class="sub">Stesso flusso, ma con sistemi veri e autorizzazioni ufficiali.</p>
+      <ol class="arch">
+        <li><b>Lettura da SAP</b><span>Via interfaccia approvata (API, OData, RFC o IDoc), con account di servizio dai permessi minimi. Mai con la tua password.</span></li>
+        <li><b>Controlli deterministici</b><span>Regole precise su stato e ubicazioni. In SAP il pallino verde segnala l'articolo disponibile e quello rosso il non disponibile, ma si flagga tutto e si trasferisce tutto: il sistema separa merce disponibile e mancanti. Per selezionare per data non serve l'AI: serve codice prevedibile.</span></li>
+        <li><b>Un click dell'operatore</b><span>L'operatore sceglie la data e preme un solo pulsante: quel click è la conferma. Da lì il sistema fa tutto da solo — flagga in SAP, trasferisce a Replica, invia la copia commissione al tablet — e segnala solo le eccezioni (ordini bloccati o già trasferiti).</span></li>
+        <li><b>Replica → tablet, niente carta</b><span>Replica invia la copia commissione al tablet assegnato al magazziniere (app WMS o pagina web collegata a Replica, tablet aziendale sul Wi-Fi del magazzino): notifica di arrivo, conferma di ricezione e nessuna stampante. Se il tablet è spento o fuori copertura, la commissione resta in coda e arriva appena si ricollega.</span></li>
+        <li><b>Un cliente, un operatore</b><span>Chi prende in carico una commissione la blocca per sé: il collega la vede con nome, colore e ora di presa in carico, in sola lettura, e non può prelevarla per sbaglio. A lavoro finito, lo storico registra cliente, data dell'ordine, operatore e ora di chiusura.</span></li>
+        <li><b>Pedana, produzione, spunta sul tablet</b><span>Il magazziniere compone la pedana spuntando sul tablet gli articoli prelevati e correggendo le quantità se preleva in parte: avanzamento e differenze tornano a Replica e a SAP in tempo reale. Quando la produzione carica gli articoli mancanti, il tablet riceve l'aggiornamento in automatico, la lista Mancanti si sblocca e li preleva per completare la pedana. Ogni operazione resta registrata.</span></li>
+      </ol>
+      <div class="note"><b>Prima servono le autorizzazioni:</b> responsabile logistica, IT, referenti SAP e Replica,
+        sicurezza/privacy e un ambiente di test. Questo prototipo serve a dimostrare l'idea senza toccare i sistemi veri.</div>
+      <div class="chips" aria-label="Concetti esercitati">
+        <span class="chip">Validazione dati</span><span class="chip">Anti-duplicazione</span>
+        <span class="chip">Lista Mancanti</span><span class="chip">Tablet magazzino</span><span class="chip">Spunta e quantità a tocco</span>
+        <span class="chip">Evasione a un click</span><span class="chip">Audit log</span>
+        <span class="chip">Payload di interfaccia</span><span class="chip">Presa in carico e blocco doppione</span>
+        <span class="chip">Storico per data</span><span class="chip">Stato vivo e codice</span>
+      </div>
+    </section>
+  </div>
+
+  <footer>Prototipo didattico con ordini, clienti e materiali inventati. Nessun dato aziendale, nessun servizio esterno.</footer>
+</main>
+
+<div class="overlay" id="overlay" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+  <div class="modal">
+    <h2 id="modal-title">Confermi il trasferimento?</h2>
+    <p>Gli ordini selezionati verranno inviati a Replica (simulato), che manderà la copia commissione
+       direttamente sul tablet del magazziniere — niente stampa — con la lista di prelievo da spuntare e,
+       per gli articoli mancanti, la lista Mancanti distinta nella stessa schermata. Se provi a
+       trasferirli di nuovo, il sistema bloccherà il duplicato.</p>
+    <ul id="modal-list"></ul>
+    <div class="row">
+      <button type="button" class="btn" id="btn-cancel">Annulla</button>
+      <button type="button" class="btn go" id="btn-confirm">Sì, trasferisci</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ---------- dataset simulato ---------- */
+  var ORDERS = [
+    {id:"ORD-SIM-1001", date:"2026-12-14", wh:"MAG01", customer:"Cliente Alfa (simulato)", prio:"Alta", status:"Rilasciato", lines:[
+      {mat:"MAT-SIM-001", desc:"Cerniera per anta", qty:120, stock:340, loc:"A-01-03"},
+      {mat:"MAT-SIM-014", desc:"Guarnizione EPDM", qty:80, stock:210, loc:"A-02-01"}]},
+    {id:"ORD-SIM-1002", date:"2026-12-14", wh:"MAG01", customer:"Cliente Beta (simulato)", prio:"Media", status:"Rilasciato", lines:[
+      {mat:"MAT-SIM-027", desc:"Profilo in alluminio grezzo", qty:60, stock:25, loc:"B-03-02"},
+      {mat:"MAT-SIM-009", desc:"Maniglia con rosetta", qty:40, stock:150, loc:"A-04-05"}]},
+    {id:"ORD-SIM-1003", date:"2026-12-14", wh:"MAG01", customer:"Cliente Gamma (simulato)", prio:"Alta", status:"Rilasciato", lines:[
+      {mat:"MAT-SIM-031", desc:"Squadretta angolare", qty:200, stock:500, loc:""}]},
+    {id:"ORD-SIM-1004", date:"2026-12-14", wh:"MAG02", customer:"Cliente Delta (simulato)", prio:"Media", status:"Rilasciato", lines:[
+      {mat:"MAT-SIM-005", desc:"Kit viti e tasselli", qty:300, stock:900, loc:"C-01-02"}]},
+    {id:"ORD-SIM-1005", date:"2026-12-14", wh:"MAG02", customer:"Cliente Epsilon (simulato)", prio:"Bassa", status:"Bloccato in SAP", lines:[
+      {mat:"MAT-SIM-018", desc:"Cremonese per finestra", qty:50, stock:120, loc:"C-02-04"}]},
+    {id:"ORD-SIM-1006", date:"2026-12-15", wh:"MAG01", customer:"Cliente Zeta (simulato)", prio:"Alta", status:"Rilasciato", lines:[
+      {mat:"MAT-SIM-001", desc:"Cerniera per anta", qty:200, stock:340, loc:"A-01-03"},
+      {mat:"MAT-SIM-022", desc:"Rullo per scorrevole", qty:90, stock:260, loc:"A-03-06"}]},
+    {id:"ORD-SIM-1007", date:"2026-12-15", wh:"MAG01", customer:"Cliente Eta (simulato)", prio:"Media", status:"Rilasciato", lines:[
+      {mat:"MAT-SIM-009", desc:"Maniglia con rosetta", qty:110, stock:150, loc:"A-04-05"}]},
+    {id:"ORD-SIM-1008", date:"2026-12-15", wh:"MAG01", customer:"Cliente Theta (simulato)", prio:"Bassa", status:"Rilasciato", lines:[
+      {mat:"MAT-SIM-014", desc:"Guarnizione EPDM", qty:400, stock:210, loc:"A-02-01"}]},
+    {id:"ORD-SIM-1009", date:"2026-12-15", wh:"MAG02", customer:"Cliente Iota (simulato)", prio:"Alta", status:"Rilasciato", lines:[
+      {mat:"MAT-SIM-018", desc:"Cremonese per finestra", qty:70, stock:120, loc:"C-02-04"},
+      {mat:"MAT-SIM-005", desc:"Kit viti e tasselli", qty:150, stock:900, loc:"C-01-02"}]},
+    {id:"ORD-SIM-1010", date:"2026-12-15", wh:"MAG02", customer:"Cliente Kappa (simulato)", prio:"Media", status:"Rilasciato", lines:[
+      {mat:"MAT-SIM-033", desc:"Serratura multipunto", qty:45, stock:80, loc:"C-05-01"}]},
+    {id:"ORD-SIM-1011", date:"2026-12-16", wh:"MAG01", customer:"Cliente Lambda (simulato)", prio:"Media", status:"Rilasciato", lines:[
+      {mat:"MAT-SIM-022", desc:"Rullo per scorrevole", qty:130, stock:260, loc:"A-03-06"},
+      {mat:"MAT-SIM-031", desc:"Squadretta angolare", qty:100, stock:500, loc:"B-01-01"}]},
+    {id:"ORD-SIM-1012", date:"2026-12-16", wh:"MAG01", customer:"Cliente Mu (simulato)", prio:"Alta", status:"In attesa di rilascio", lines:[
+      {mat:"MAT-SIM-027", desc:"Profilo in alluminio grezzo", qty:20, stock:25, loc:"B-03-02"}]},
+    {id:"ORD-SIM-1013", date:"2026-12-16", wh:"MAG02", customer:"Cliente Nu (simulato)", prio:"Bassa", status:"Rilasciato", lines:[
+      {mat:"MAT-SIM-040", desc:"Terminale per profilo", qty:500, stock:1200, loc:""}]},
+    {id:"ORD-SIM-1014", date:"2026-12-16", wh:"MAG02", customer:"Cliente Xi (simulato)", prio:"Alta", status:"Rilasciato", lines:[
+      {mat:"MAT-SIM-033", desc:"Serratura multipunto", qty:35, stock:80, loc:"C-05-01"}]}
+  ];
+
+  /* ---------- stato ---------- */
+  var transferred = {};        // orderId -> missionId
+  var missions = [];           // {id, order, lines}
+  var missionSeq = 5001;
+  var selected = {};           // orderId -> true
+  var currentResults = [];
+  var OPERATORS = {
+    tu:      {id:"tu",      name:"Tu · Giandomenico", short:"Tu",      initial:"G", device:"TABLET-MAG-01"},
+    collega: {id:"collega", name:"Collega (simulato)", short:"Collega", initial:"C", device:"TABLET-MAG-02"}
+  };
+  var currentOperator = "tu";  // chi ha in mano il tablet adesso
+  var activeMissionId = null;  // commissione aperta sul tablet
+  var lockNotice = null;       // {missionId, text} ultimo blocco doppione
+  var colleagueTimer = null;
+  var eventSeq = 0, lastEvent = "Avvio del prototipo";
+  var guide = {auto:false, claim:false, tick:false, colleague:false, complete:false};
+
+  /* ---------- riferimenti DOM ---------- */
+  function $(id){ return document.getElementById(id); }
+  var elOrders=$("orders"), elLog=$("log"), elPicking=$("picking"), elPayload=$("payload");
+
+  function esc(s){ return String(s).replace(/[&<>"']/g,function(c){
+    return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+
+  function nowTime(){
+    var d=new Date();
+    function p(n){ return (n<10?"0":"")+n; }
+    return p(d.getHours())+":"+p(d.getMinutes())+":"+p(d.getSeconds());
+  }
+  function log(tag, text){
+    eventSeq++; lastEvent = text;
+    var li=document.createElement("li");
+    li.innerHTML='<time class="mono">'+nowTime()+'</time><span class="tag '+tag+'">'+
+      ({info:"Info",ok:"OK",warn:"Blocco"}[tag]||tag)+'</span><span>'+esc(text)+'</span>';
+    elLog.insertBefore(li, elLog.firstChild);
+    renderInspector();
+  }
+
+  /* ---------- regole di controllo ---------- */
+  // Separa ogni riga in parte disponibile (lista di prelievo sul tablet) e
+  // parte mancante (lista Mancanti), come avviene in magazzino.
+  function splitOrder(order){
+    var avail=[], missing=[];
+    order.lines.forEach(function(l){
+      var a=Math.min(l.qty,l.stock), m=l.qty-a;
+      if (a>0) avail.push({mat:l.mat, desc:l.desc, loc:l.loc, qty:a, requested:l.qty});
+      if (m>0) missing.push({mat:l.mat, desc:l.desc, loc:l.loc, qty:m, requested:l.qty});
+    });
+    return {avail:avail, missing:missing};
+  }
+  function sumQty(lines){ return lines.reduce(function(x,l){ return x+l.qty; },0); }
+
+  function validate(order){
+    if (transferred[order.id]) return {state:"done", reasons:["Già trasferito a Replica ("+transferred[order.id]+") — duplicato impedito."]};
+    var reasons=[];
+    if (order.status!=="Rilasciato") reasons.push("Stato SAP: "+order.status+". Solo gli ordini rilasciati possono partire.");
+    order.lines.forEach(function(l){
+      if (!l.loc) reasons.push("Ubicazione mancante per "+l.mat+" ("+l.desc+").");
+    });
+    if (reasons.length) return {state:"blocked", reasons:reasons};
+    var s=splitOrder(order);
+    if (s.missing.length){
+      return {state:"partial", reasons:["Pallino rosso in SAP, ma si flagga e si trasferisce lo stesso: "+
+        sumQty(s.avail)+" pz disponibili subito per la pedana, "+
+        sumQty(s.missing)+" pz mancanti → lista Mancanti sulla copia commissione del tablet."]};
+    }
+    return {state:"ready", reasons:["Tutti i controlli superati: merce interamente disponibile."]};
+  }
+
+  function setStep(n){
+    for (var i=1;i<=4;i++){
+      var el=$("step"+i);
+      el.classList.toggle("active", i===n);
+      el.classList.toggle("done", i<n);
+    }
+  }
+
+  /* ---------- ricerca ---------- */
+  function search(announce){
+    var date=$("f-date").value, wh=$("f-wh").value, prio=$("f-prio").value;
+    selected={};
+    currentResults=ORDERS.filter(function(o){
+      return o.date===date && (wh==="ALL"||o.wh===wh) && (prio==="ALL"||o.prio===prio);
+    });
+    renderOrders();
+    var ready=0, blocked=0, done=0, partial=0;
+    currentResults.forEach(function(o){
+      var s=validate(o).state;
+      if (s==="ready") ready++;
+      else if (s==="partial"){ ready++; partial++; }
+      else if (s==="blocked") blocked++; else done++;
+    });
+    $("st-found").textContent=currentResults.length;
+    $("st-ready").textContent=ready;
+    $("st-blocked").textContent=blocked;
+    $("st-sent").textContent=Object.keys(transferred).length;
+    setStep(currentResults.length?2:1);
+    if (announce){
+      log("info","Ricerca SAP simulata: data "+date+", magazzino "+(wh==="ALL"?"tutti":wh)+
+        ", priorità "+(prio==="ALL"?"tutte":prio)+" → "+currentResults.length+" ordini ("+
+        ready+" trasferibili"+(partial?", di cui "+partial+" con pallino rosso (lista Mancanti sul tablet)":"")+", "+
+        blocked+" bloccati"+(done?", "+done+" già in Replica":"")+").");
+      if (done) log("warn", done+" ordine/i già presenti in Replica: la protezione anti-duplicazione li esclude dalla selezione.");
+    }
+    updateActionBar();
+  }
+
+  function renderOrders(){
+    if (!currentResults.length){
+      elOrders.innerHTML='<div class="empty">Nessun ordine per questi criteri. Prova un\'altra data (14–16 dicembre 2026) o un altro magazzino.</div>';
+      return;
+    }
+    elOrders.innerHTML=currentResults.map(function(o){
+      var v=validate(o);
+      var pill = v.state==="ready"   ? '<span class="pill ok">Pronto</span>'
+               : v.state==="partial" ? '<span class="pill partial">Pronto con mancanti</span>'
+               : v.state==="done"    ? '<span class="pill done">Già in Replica</span>'
+               : '<span class="pill ko">Bloccato</span>';
+      var lines=o.lines.map(function(l){
+        var short=l.stock<l.qty;
+        return '<div class="line-row">'+
+          '<div class="mat"><b><span class="avail-dot '+(short?"red":"green")+'" role="img" aria-label="'+
+            (short?"Pallino rosso: articolo non disponibile":"Pallino verde: articolo disponibile")+'"></span>'+
+            esc(l.desc)+'</b><span class="mono">'+esc(l.mat)+'</span> · '+
+            '<span class="avail-lab '+(short?"ko":"ok")+'">'+(short?"non disponibile":"disponibile")+'</span></div>'+
+          '<div><span class="lab">Richiesti</span>'+l.qty+' pz</div>'+
+          '<div><span class="lab">Giacenza</span><span class="'+(short?"short":"")+'">'+l.stock+' pz'+(short?" — "+(l.qty-l.stock)+" pz mancanti":"")+'</span></div>'+
+          '<div><span class="lab">Ubicazione</span>'+(l.loc?'<span class="mono">'+esc(l.loc)+'</span>':'<span class="missing">mancante</span>')+'</div>'+
+        '</div>';
+      }).join("");
+      var btn="";
+      if (v.state==="ready" || v.state==="partial"){
+        btn='<button type="button" class="btn sel-btn" data-select="'+o.id+'" aria-pressed="false">Seleziona</button>';
+      } else if (v.state==="done"){
+        btn='<button type="button" class="btn sel-btn" disabled>Non riselezionabile</button>';
+      } else {
+        btn='<button type="button" class="btn sel-btn" disabled>Da correggere</button>';
+      }
+      var orderDot = splitOrder(o).missing.length
+        ? '<span class="avail-dot red" role="img" aria-label="Pallino rosso: alcuni articoli non disponibili"></span>'
+        : '<span class="avail-dot green" role="img" aria-label="Pallino verde: articoli disponibili"></span>';
+      return '<article class="order" id="card-'+o.id+'">'+
+        '<div class="order-top"><div>'+orderDot+'<span class="order-id mono">'+o.id+'</span> '+pill+
+        ' <span class="pill prio-'+o.prio.toLowerCase()+'">Priorità '+o.prio+'</span></div>'+
+        '<div class="order-meta"><b>'+esc(o.customer)+'</b> · '+o.wh+' · stato SAP: '+esc(o.status)+'</div></div>'+
+        '<div class="lines">'+lines+'</div>'+
+        '<div class="order-foot"><div class="reason '+(v.state==="ready"?"ok":v.state==="partial"?"partial":v.state==="done"?"done":"")+'">'+
+          v.reasons.map(esc).join("<br>")+'</div>'+btn+'</div>'+
+      '</article>';
+    }).join("");
+
+    Array.prototype.forEach.call(elOrders.querySelectorAll("[data-select]"), function(b){
+      b.addEventListener("click", function(){ toggleSelect(b.getAttribute("data-select")); });
+    });
+  }
+
+  function toggleSelect(id){
+    if (selected[id]) delete selected[id]; else selected[id]=true;
+    refreshSelectionUI();
+  }
+  function refreshSelectionUI(){
+    Array.prototype.forEach.call(elOrders.querySelectorAll("[data-select]"), function(b){
+      var id=b.getAttribute("data-select"), on=!!selected[id];
+      b.setAttribute("aria-pressed", on?"true":"false");
+      b.textContent=on?"Selezionato ✓":"Seleziona";
+      var card=$("card-"+id);
+      if (card) card.classList.toggle("selected", on);
+    });
+    updateActionBar();
+  }
+  function selectedOrders(){
+    return currentResults.filter(function(o){ return selected[o.id]; });
+  }
+  function updateActionBar(){
+    var sel=selectedOrders();
+    var avail=0, miss=0;
+    sel.forEach(function(o){ var s=splitOrder(o); avail+=sumQty(s.avail); miss+=sumQty(s.missing); });
+    var rows=sel.reduce(function(a,o){ return a+o.lines.length; },0);
+    $("sel-summary").innerHTML = sel.length
+      ? sel.length+(sel.length===1?" ordine selezionato":" ordini selezionati")+
+        "<span>"+rows+" righe · "+avail+" pz disponibili subito"+
+        (miss?" · "+miss+" pz in lista Mancanti":"")+". Controlla, poi conferma.</span>"
+      : 'Nessun ordine selezionato<span>Usa il pulsante a un click qui sopra, oppure flagga a mano.</span>';
+    $("btn-transfer").disabled = !sel.length;
+    if (sel.length) setStep(3);
+  }
+
+  /* ---------- trasferimento ---------- */
+  var overlay=$("overlay");
+  function openModal(){
+    var sel=selectedOrders();
+    if (!sel.length) return;
+    $("modal-list").innerHTML=sel.map(function(o){
+      var s=splitOrder(o);
+      return '<li><span class="mono">'+o.id+'</span> — '+esc(o.customer)+', '+o.wh+': '+
+        sumQty(s.avail)+' pz in lista di prelievo sul tablet'+
+        (s.missing.length?', <b>'+sumQty(s.missing)+' pz in lista Mancanti</b>':'')+'</li>';
+    }).join("");
+    overlay.classList.add("open");
+    $("btn-confirm").focus();
+  }
+  function closeModal(){ overlay.classList.remove("open"); $("btn-transfer").focus(); }
+
+  function transfer(opts){
+    opts=opts||{};
+    var sel=selectedOrders();
+    overlay.classList.remove("open");
+    var created=[];
+    var payload={source:"SAP_SIM", target:"REPLICA_SIM", requestedAt:new Date().toISOString(), orders:[]};
+    sel.forEach(function(o){
+      var seq=missionSeq++;
+      var missionId="MIS-SIM-"+seq;
+      var s=splitOrder(o);
+      var pickCode="COM-"+seq, missCode="MANC-"+seq;
+      transferred[o.id]=missionId;
+      var mission={id:missionId, order:o, avail:s.avail, missing:s.missing,
+        pickCode:pickCode, missCode:missCode, sentAt:nowTime(), device:"TABLET-MAG-01",
+        pickedQty:{}, completedLogged:false,
+        assignedTo:null, claimedAt:null, completedAt:null, completedBy:null,
+        missingStatus:s.missing.length?"waiting":"none"};
+      missions.push(mission);
+      created.push(mission);
+      payload.orders.push({
+        idempotencyKey:o.id+"@"+o.date, orderId:o.id, warehouse:o.wh, priority:o.prio,
+        missionId:missionId,
+        delivery:{channel:"TABLET", device:"TABLET-MAG-01", status:"RICEVUTA_SUL_TABLET", paperPrint:false},
+        pickingList:{code:pickCode, lines:s.avail.map(function(l){
+          return {material:l.mat, qty:l.qty, location:l.loc}; })},
+        missingList:s.missing.length?{code:missCode, status:"IN_ATTESA_PRODUZIONE",
+          lines:s.missing.map(function(l){
+            return {material:l.mat, qty:l.qty, location:l.loc}; })}:null
+      });
+      log("ok", o.id+" trasferito a Replica → missione "+missionId+
+        ", copia commissione "+pickCode+" inviata al tablet ("+sumQty(s.avail)+" pz in lista di prelievo).");
+      if (s.missing.length){
+        log("warn", "Lista Mancanti "+missCode+" distinta sulla copia del tablet: "+sumQty(s.missing)+
+          " pz in attesa di produzione. La pedana parte intanto con la merce disponibile.");
+      }
+    });
+    elPayload.textContent=JSON.stringify(payload,null,2);
+    if (created.length && !activeMissionId) activeMissionId=created[0].id;
+    if (created.length) guide.auto=true;
+    selected={};
+    renderOrders();
+    $("st-sent").textContent=Object.keys(transferred).length;
+    var ready=0,blocked=0;
+    currentResults.forEach(function(o){ var s=validate(o).state; if(s==="ready"||s==="partial")ready++; else if(s==="blocked")blocked++; });
+    $("st-ready").textContent=ready; $("st-blocked").textContent=blocked;
+    renderPicking();
+    updateActionBar();
+    setStep(4);
+    if (!opts.auto) $("picking-panel").scrollIntoView({behavior:"smooth", block:"start"});
+    return created;
+  }
+
+  function pickKey(kind, l){ return kind+"-"+l.mat+"-"+l.loc; }
+  function pickedOf(m, kind, l){ return m.pickedQty[pickKey(kind,l)]||0; }
+  function totalPicked(m){
+    var n=0;
+    m.avail.forEach(function(l){ n+=pickedOf(m,"a",l); });
+    m.missing.forEach(function(l){ n+=pickedOf(m,"m",l); });
+    return n;
+  }
+  function rowsDone(m){
+    var done=0, total=m.avail.length+m.missing.length;
+    m.avail.forEach(function(l){ if (pickedOf(m,"a",l)>=l.qty) done++; });
+    m.missing.forEach(function(l){ if (pickedOf(m,"m",l)>=l.qty) done++; });
+    return {done:done, total:total};
+  }
+  function lineByKey(m, kind, key){
+    var list=kind==="a"?m.avail:m.missing;
+    for (var i=0;i<list.length;i++) if (pickKey(kind,list[i])===key) return list[i];
+    return null;
+  }
+  function tabletRows(m, lines, kind, enabled){
+    return lines.slice().sort(function(a,b){ return a.loc<b.loc?-1:1; }).map(function(l){
+      var key=pickKey(kind,l), picked=pickedOf(m,kind,l);
+      var done=picked>=l.qty, partial=picked>0 && !done;
+      var ref=m.id+"|"+kind+"|"+key;
+      var checkState=done?"true":partial?"mixed":"false";
+      return '<div class="tap-row'+(done?" picked":partial?" partial":"")+(enabled?"":" locked")+'">'+
+        '<button type="button" class="check-btn" role="checkbox" aria-checked="'+checkState+'"'+
+          (enabled?' data-check="'+ref+'" data-focus="check-'+ref+'"':' disabled')+
+          ' aria-label="Spunta prelievo completo: '+esc(l.desc)+", ubicazione "+esc(l.loc)+", "+l.qty+' pezzi">'+
+          '<span class="check" aria-hidden="true">'+(done?"✓":partial?"–":"")+'</span></button>'+
+        '<span class="t-loc mono">'+esc(l.loc)+'</span>'+
+        '<span class="t-mat"><b>'+esc(l.desc)+'</b><span class="mono">'+esc(l.mat)+'</span>'+
+          (enabled?'':' · in attesa di produzione')+'</span>'+
+        '<div class="qty-edit"><span class="qty-lab">Quantità prelevata</span><div class="stepper">'+
+          '<button type="button" class="step-btn" aria-label="Riduci quantità prelevata di '+esc(l.desc)+'"'+
+            (enabled&&picked>0?' data-step="-1|'+ref+'" data-focus="minus-'+ref+'"':' disabled')+'>−</button>'+
+          '<input class="qty-input" type="number" inputmode="numeric" min="0" max="'+l.qty+'" step="1" value="'+picked+'"'+
+            (enabled?' data-qty="'+ref+'"':' disabled')+
+            ' aria-label="Quantità prelevata di '+esc(l.desc)+' su '+l.qty+' pezzi richiesti">'+
+          '<span class="qty-of">/ '+l.qty+' pz</span>'+
+          '<button type="button" class="step-btn" aria-label="Aumenta quantità prelevata di '+esc(l.desc)+'"'+
+            (enabled&&!done?' data-step="1|'+ref+'" data-focus="plus-'+ref+'"':' disabled')+'>+</button>'+
+        '</div></div></div>';
+    }).join("");
+  }
+
+  /* ---------- operatori, presa in carico, storico, codice vivo ---------- */
+  function missionTotal(m){ return sumQty(m.avail)+sumQty(m.missing); }
+  function missionStatus(m){
+    var total=missionTotal(m), done=totalPicked(m);
+    var availDone=m.avail.every(function(l){ return pickedOf(m,"a",l)>=l.qty; });
+    if (total>0 && done>=total) return {key:"complete", label:"Terminata ✓"};
+    if (availDone && m.missing.length && m.missingStatus!=="released")
+      return {key:"partial", label:"Pedana parziale · attesa mancanti"};
+    if (m.assignedTo) return {key:"working", label:done?"In lavorazione":"Presa in carico"};
+    return {key:"free", label:"Da prendere in carico"};
+  }
+  function ownerBadge(m){
+    if (!m.assignedTo) return '<span class="owner-badge none"><span class="avatar" aria-hidden="true">?</span>Libera: nessuno l\'ha presa</span>';
+    var op=OPERATORS[m.assignedTo];
+    return '<span class="owner-badge '+op.id+'"><span class="avatar" aria-hidden="true">'+op.initial+'</span>'+
+      esc(op.name)+' · dalle '+esc(m.claimedAt||"")+'</span>';
+  }
+  // LA regola anti-doppione: se la commissione ha già un operatore, il
+  // secondo viene rifiutato e il rifiuto finisce nel registro.
+  function claimMission(m, operatorId){
+    if (m.assignedTo && m.assignedTo!==operatorId){
+      var owner=OPERATORS[m.assignedTo];
+      lockNotice={missionId:m.id, text:"Bloccata: "+m.order.customer+" è già in carico a "+
+        owner.name+" dalle "+(m.claimedAt||"")+" ("+owner.device+"). "+
+        OPERATORS[operatorId].name+" non può prenderla: niente doppio prelievo sullo stesso cliente."};
+      log("warn","Doppione bloccato: "+OPERATORS[operatorId].short+" ha provato a prendere "+
+        m.order.customer+", già in carico a "+owner.short+" dalle "+(m.claimedAt||"")+".");
+      guide.colleague=true;
+      renderPicking();
+      return false;
+    }
+    if (!m.assignedTo){
+      m.assignedTo=operatorId; m.claimedAt=nowTime(); lockNotice=null;
+      log("ok", OPERATORS[operatorId].name+" ha preso in carico "+m.order.customer+
+        " ("+m.order.id+", ordine del "+fmtDate(m.order.date)+") su "+OPERATORS[operatorId].device+".");
+      if (operatorId==="tu") guide.claim=true;
+    }
+    activeMissionId=m.id;
+    renderPicking();
+    return true;
+  }
+  function releaseMission(m){
+    if (m.assignedTo!==currentOperator) return;
+    log("info", OPERATORS[currentOperator].name+" ha lasciato "+m.order.customer+
+      ": commissione di nuovo libera"+(totalPicked(m)?" (le quantità già spuntate restano registrate)":"")+".");
+    m.assignedTo=null; m.claimedAt=null; lockNotice=null;
+    renderPicking();
+  }
+  function switchOperator(id){
+    if (currentOperator===id) return;
+    currentOperator=id; lockNotice=null;
+    log("info","Ora hai in mano il tablet di "+OPERATORS[id].name+" ("+OPERATORS[id].device+").");
+    renderPicking();
+  }
+  function renderOperatorBar(){
+    $("op-tu").setAttribute("aria-pressed", currentOperator==="tu"?"true":"false");
+    $("op-collega").setAttribute("aria-pressed", currentOperator==="collega"?"true":"false");
+    var mine=missions.some(function(m){ return m.assignedTo==="tu" && missionStatus(m).key!=="complete"; });
+    var freeOrColleague=missions.some(function(m){
+      return (!m.assignedTo || m.assignedTo==="collega") && missionStatus(m).key!=="complete"; });
+    $("btn-colleague-work").disabled = !freeOrColleague || !!colleagueTimer;
+    $("btn-colleague-work").textContent = colleagueTimer
+      ? "Il collega sta lavorando… guarda la board qui sotto"
+      : "Simula: il collega prende un altro cliente e lavora";
+    $("btn-colleague-steal").disabled = !mine;
+  }
+  function renderGuide(){
+    var steps=[
+      ["auto","Un click","Premi “Esegui tutto con un click” qui sopra"],
+      ["claim","Prendi un cliente","Come Tu, prendi in carico una commissione"],
+      ["tick","Spunta un articolo","Checkbox grande o quantità prelevata"],
+      ["colleague","Il collega","Fallo lavorare su un altro cliente, o prova il doppione sul tuo"],
+      ["complete","Chiudi e ritrova","Completa una pedana e cercala nello storico per data"]
+    ];
+    $("guide-steps").innerHTML=steps.map(function(st){
+      var done=guide[st[0]];
+      return '<li class="'+(done?"done":"")+'"><span class="g-n" aria-hidden="true">'+(done?"✓":(steps.indexOf(st)+1))+
+        '</span><b>'+st[1]+'</b>'+st[2]+'</li>';
+    }).join("");
+  }
+  function renderBoard(){
+    var board=$("mission-board");
+    if (!missions.length){ board.innerHTML=""; return; }
+    board.innerHTML='<h3 style="margin:18px 0 2px;font-family:Archivo,sans-serif">Commissioni sul campo: chi sta facendo quale cliente</h3>'+
+      '<p class="sub" style="margin-bottom:0">Un colore per operatore, un solo operatore per cliente. Tocca “Apri sul tablet” per vedere la copia commissione.</p>'+
+      '<div class="board">'+missions.map(function(m){
+        var total=missionTotal(m), done=totalPicked(m);
+        var pct=total?Math.round(done/total*100):100, st=missionStatus(m);
+        var ownerCls=m.assignedTo?("owner-"+m.assignedTo):"owner-none";
+        var pillCls=st.key==="complete"?"ok":st.key==="partial"?"partial":st.key==="working"?"partial":"done";
+        return '<article class="board-card '+ownerCls+(m.id===activeMissionId?" active":"")+'">'+
+          '<h3>'+esc(m.order.customer)+'</h3>'+
+          '<p class="b-meta">Ordine <span class="mono">'+m.order.id+'</span> · data ordine <b>'+fmtDate(m.order.date)+
+          '</b> · '+m.order.wh+' · copia <span class="mono">'+esc(m.pickCode)+'</span></p>'+
+          ownerBadge(m)+' <span class="pill '+pillCls+'">'+st.label+'</span>'+
+          '<div class="progress-row"><span>Pedana: '+done+' / '+total+' pz ('+pct+'%)</span></div>'+
+          '<div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+pct+
+          '" aria-label="Avanzamento '+esc(m.order.customer)+' '+pct+' per cento"><div class="progress-fill" style="width:'+pct+'%"></div></div>'+
+          (m.completedAt?'<p class="b-meta" style="margin:10px 0 0">Terminata il <b>'+esc(m.completedAt)+'</b> da '+
+            esc(OPERATORS[m.completedBy]?OPERATORS[m.completedBy].name:"")+'</p>':"")+
+          '<div class="board-actions">'+
+            '<button type="button" class="btn" data-open-mission="'+m.id+'">Apri sul tablet di '+OPERATORS[currentOperator].short+'</button>'+
+            (!m.assignedTo
+              ? '<button type="button" class="btn go" data-claim="'+m.id+'">Prendi in carico ('+OPERATORS[currentOperator].short+')</button>'
+              : m.assignedTo!==currentOperator && st.key!=="complete"
+              ? '<button type="button" class="btn warn" data-claim="'+m.id+'">Prova a prenderla lo stesso</button>'
+              : "")+
+          '</div></article>';
+      }).join("")+'</div>';
+    Array.prototype.forEach.call(board.querySelectorAll("[data-open-mission]"), function(b){
+      b.addEventListener("click", function(){
+        activeMissionId=b.getAttribute("data-open-mission"); lockNotice=null; renderPicking();
+        var t=$("active-tablet"); if (t) t.scrollIntoView({behavior:"smooth", block:"start"});
+      });
+    });
+    Array.prototype.forEach.call(board.querySelectorAll("[data-claim]"), function(b){
+      b.addEventListener("click", function(){
+        var m=findMission(b.getAttribute("data-claim"));
+        if (m){ activeMissionId=m.id; claimMission(m, currentOperator); }
+      });
+    });
+  }
+  function renderHistory(){
+    var dateSel=$("hist-date-filter"), opSel=$("hist-op-filter"), list=$("history-list");
+    if (!dateSel || !list) return;
+    var curDate=dateSel.value||"ALL";
+    var dates=[];
+    missions.forEach(function(m){ if (dates.indexOf(m.order.date)<0) dates.push(m.order.date); });
+    dates.sort();
+    dateSel.innerHTML='<option value="ALL">Tutte le date</option>'+dates.map(function(d){
+      return '<option value="'+d+'"'+(d===curDate?" selected":"")+'>'+fmtDate(d)+'</option>';
+    }).join("");
+    if (curDate!=="ALL" && dates.indexOf(curDate)<0) curDate="ALL";
+    var curOp=opSel.value||"ALL";
+    var rows=missions.filter(function(m){
+      return (curDate==="ALL"||m.order.date===curDate) &&
+        (curOp==="ALL"||(curOp==="none"?!m.assignedTo:m.assignedTo===curOp));
+    }).slice().sort(function(a,b){
+      var ac=a.completedAt?0:1, bc=b.completedAt?0:1;
+      return ac-bc || (a.order.date<b.order.date?-1:1);
+    });
+    if (!missions.length){
+      list.innerHTML='<div class="empty">Nessuna commissione ancora. Esegui l\'evasione a un click, prendi in carico un cliente, spunta gli articoli: quando la pedana è completa, qui comparirà la riga con cliente, data ordine, operatore e ora di chiusura.</div>';
+      return;
+    }
+    if (!rows.length){
+      list.innerHTML='<div class="empty">Nessuna commissione con questi filtri. Prova “Tutte le date”.</div>';
+      return;
+    }
+    list.innerHTML='<div class="hist-row head"><span>Cliente</span><span>Data ordine</span><span>Stato</span>'+
+      '<span>Operatore</span><span>Terminato il</span><span>Pedana</span></div>'+
+      rows.map(function(m){
+        var total=missionTotal(m), done=totalPicked(m), st=missionStatus(m);
+        var pillCls=st.key==="complete"?"ok":st.key==="free"?"done":"partial";
+        return '<div class="hist-row">'+
+          '<div class="h-cust"><span class="lab">Cliente</span><b>'+esc(m.order.customer)+'</b><br><span class="mono" style="color:var(--muted);font-size:.85rem">'+m.order.id+' · '+esc(m.pickCode)+'</span></div>'+
+          '<div><span class="lab">Data ordine</span>'+fmtDate(m.order.date)+'</div>'+
+          '<div><span class="lab">Stato</span><span class="pill '+pillCls+'">'+st.label+'</span></div>'+
+          '<div><span class="lab">Operatore</span>'+(m.assignedTo?esc(OPERATORS[m.assignedTo].name):"—")+'</div>'+
+          '<div><span class="lab">Terminato il</span>'+(m.completedAt?esc(m.completedAt):"non ancora")+'</div>'+
+          '<div><span class="lab">Pedana</span>'+done+' / '+total+' pz</div>'+
+        '</div>';
+      }).join("");
+  }
+  function stateSnapshot(){
+    return {
+      operatoreSulTablet: currentOperator,
+      commissioni: missions.map(function(m){
+        return {
+          cliente: m.order.customer, ordine: m.order.id, dataOrdine: m.order.date,
+          stato: missionStatus(m).label,
+          presaInCaricoDa: m.assignedTo, dalle: m.claimedAt,
+          pezziSpuntati: totalPicked(m)+"/"+missionTotal(m),
+          terminataIl: m.completedAt, terminataDa: m.completedBy
+        };
+      }),
+      ordiniGiaInReplica: Object.keys(transferred)
+    };
+  }
+  function renderInspector(){
+    var el=$("state-inspector"); if (!el) return;
+    el.textContent=JSON.stringify(stateSnapshot(), null, 2);
+    var le=$("last-event");
+    if (le) le.innerHTML="Eventi registrati finora: <b>"+eventSeq+"</b> · Ultimo evento: "+esc(lastEvent);
+  }
+  function simulateColleagueWork(){
+    if (colleagueTimer) return;
+    var m=null, i;
+    for (i=0;i<missions.length;i++)
+      if (missions[i].assignedTo==="collega" && missionStatus(missions[i]).key!=="complete"){ m=missions[i]; break; }
+    if (!m) for (i=0;i<missions.length;i++)
+      if (!missions[i].assignedTo && missionStatus(missions[i]).key!=="complete"){ m=missions[i]; break; }
+    if (!m){
+      log("warn","Simulazione collega: nessuna commissione libera o già sua da lavorare. Lascia libera una commissione (o azzera la demo) e riprova.");
+      renderPicking(); return;
+    }
+    guide.colleague=true;
+    if (!m.assignedTo){
+      m.assignedTo="collega"; m.claimedAt=nowTime();
+      log("ok","Collega (simulato) ha preso in carico "+m.order.customer+" su TABLET-MAG-02: cliente diverso dal tuo, pedane separate.");
+    } else {
+      log("info","Collega (simulato) riprende "+m.order.customer+" sul suo tablet.");
+    }
+    renderPicking();
+    colleagueTimer=setInterval(function(){
+      if (m.assignedTo!=="collega"){
+        clearInterval(colleagueTimer); colleagueTimer=null;
+        log("warn","Simulazione collega fermata: "+m.order.customer+" non è più in carico al collega.");
+        renderPicking(); return;
+      }
+      var line=null, kind=null, j;
+      for (j=0;j<m.avail.length;j++)
+        if (pickedOf(m,"a",m.avail[j])<m.avail[j].qty){ line=m.avail[j]; kind="a"; break; }
+      if (!line && m.missing.length && m.missingStatus==="waiting"){
+        m.missingStatus="loaded";
+        log("info","Produzione ha caricato i mancanti di "+m.order.customer+": aggiornamento inviato al tablet del collega.");
+        renderPicking(); return;
+      }
+      if (!line && m.missing.length && m.missingStatus==="loaded"){
+        m.missingStatus="released";
+        log("ok","Lista Mancanti "+m.missCode+" aperta sul tablet del collega: checkbox sbloccate.");
+        renderPicking(); return;
+      }
+      if (!line) for (j=0;j<m.missing.length;j++)
+        if (pickedOf(m,"m",m.missing[j])<m.missing[j].qty){ line=m.missing[j]; kind="m"; break; }
+      if (!line){
+        clearInterval(colleagueTimer); colleagueTimer=null;
+        log("ok","Collega ha finito "+m.order.customer+": guarda lo storico, la riga è già registrata con data e operatore.");
+        renderPicking(); return;
+      }
+      m.pickedQty[pickKey(kind,line)]=line.qty;
+      log("ok","Collega ha spuntato "+line.desc+" ("+line.qty+" pz, "+line.loc+") per "+m.order.customer+".");
+      updateCompletion(m);
+      renderPicking();
+    }, 1100);
+    renderOperatorBar();
+  }
+  function simulateColleagueSteal(){
+    var m=null;
+    for (var i=0;i<missions.length;i++)
+      if (missions[i].assignedTo==="tu" && missionStatus(missions[i]).key!=="complete"){ m=missions[i]; break; }
+    if (!m){
+      log("warn","Per provare il doppione prima prendi in carico tu un cliente: poi il collega proverà a prenderlo e verrà bloccato.");
+      renderPicking(); return;
+    }
+    activeMissionId=m.id;
+    claimMission(m, "collega"); // deve fallire: è il test del blocco
+    var t=$("active-tablet"); if (t) t.scrollIntoView({behavior:"smooth", block:"start"});
+  }
+
+  function renderPicking(){
+    renderOperatorBar(); renderGuide(); renderBoard(); renderHistory(); renderInspector();
+    if (!missions.length){
+      elPicking.innerHTML='<div class="empty">Nessuna copia commissione sul tablet ancora. Premi “Esegui tutto con un click” e qui compariranno le commissioni da prendere in carico: la tua e quella del collega, ben distinte per cliente, colore e operatore.</div>';
+      $("btn-download").disabled=true;
+      return;
+    }
+    $("btn-download").disabled=false;
+    var m=findMission(activeMissionId)||missions[0];
+    activeMissionId=m.id;
+    var me=OPERATORS[currentOperator];
+    var canEdit=m.assignedTo===currentOperator;
+    var total=missionTotal(m), doneQty=totalPicked(m);
+    var pct=total?Math.round(doneQty/total*100):100;
+    var rows=rowsDone(m);
+    var availDone=m.avail.every(function(l){ return pickedOf(m,"a",l)>=l.qty; });
+    var complete=total>0 && doneQty>=total;
+    var state=missionStatus(m).label;
+    var bell='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>';
+    var banner="";
+    if (lockNotice && lockNotice.missionId===m.id){
+      banner='<div class="lock-banner" role="alert">'+esc(lockNotice.text)+'</div>';
+    } else if (!m.assignedTo){
+      banner='<div class="claim-banner"><b>Commissione libera.</b> Prendila in carico come '+esc(me.name)+
+        ': da quel momento è tua, con il tuo colore, e l\'altro operatore la vedrà bloccata in sola lettura.'+
+        '<button type="button" class="btn go" data-claim-tablet="'+m.id+'">Prendi in carico come '+esc(me.short)+' ('+me.device+')</button></div>';
+    } else if (canEdit){
+      banner='<div class="mine-banner"><span>Stai lavorando tu su questo cliente'+
+        (complete?" — commissione terminata ✓":" — spunta gli articoli man mano che li prelevi")+'.</span>'+
+        (complete?"":'<button type="button" class="btn" data-release="'+m.id+'">Lascia la commissione</button>')+'</div>';
+    } else {
+      banner='<div class="lock-banner" role="alert">In sola lettura: '+esc(m.order.customer)+
+        ' è in carico a '+esc(OPERATORS[m.assignedTo].name)+' dalle '+esc(m.claimedAt||"")+
+        '. Tu ('+esc(me.name)+') puoi guardare l\'avanzamento ma non spuntare: così non si mischiano le pedane.</div>';
+    }
+    var html='<div class="tablet" id="active-tablet" role="region" aria-label="Tablet di '+esc(me.name)+', copia commissione '+esc(m.pickCode)+'">'+
+      '<div class="tablet-screen">'+
+      '<div class="tablet-status"><span class="mono">REPLICA WMS · '+esc(me.device)+' · '+esc(me.name)+'</span>'+
+      '<span class="received">Ricevuta alle '+esc(m.sentAt)+'</span></div>'+
+      '<div class="tablet-body">'+
+      '<div class="tablet-notif">'+bell+'<div><b>Copia commissione '+(complete?"terminata":"ricevuta")+'</b>'+
+      'Inviata da Replica alle '+esc(m.sentAt)+' — nessuna stampa necessaria.</div></div>'+
+      banner+
+      '<div class="comm-head"><div><h3>'+esc(m.order.customer)+'</h3>'+
+      '<p class="m-meta">Ordine <span class="mono">'+m.order.id+'</span> · <b>data ordine '+fmtDate(m.order.date)+'</b>'+
+      ' · missione <span class="mono">'+m.id+'</span> · '+m.order.wh+' · priorità '+m.order.prio+'</p>'+
+      '<p class="m-meta" style="margin-top:6px">'+ownerBadge(m)+'</p></div>'+
+      '<span class="comm-code mono">'+esc(m.pickCode)+'</span></div>'+
+      '<div class="progress-row"><span>Avanzamento pedana: '+doneQty+' / '+total+' pz ('+pct+'%) · righe spuntate '+rows.done+'/'+rows.total+'</span>'+
+      '<span class="p-state">'+state+'</span></div>'+
+      '<div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+pct+
+      '" aria-label="Avanzamento pedana '+pct+' per cento"><div class="progress-fill" style="width:'+pct+'%"></div></div>'+
+      '<h4 class="tablet-section">Lista di prelievo <span class="pill ok">'+sumQty(m.avail)+' pz disponibili ora</span></h4>'+
+      '<p class="tablet-hint">'+(canEdit
+        ? "Spunta la checkbox quando hai messo tutto sulla pedana; se prelevi solo una parte, scrivi la quantità prelevata."
+        : "Le checkbox sono attive solo sul tablet dell'operatore che ha preso in carico il cliente.")+'</p>'+
+      (m.avail.length?tabletRows(m,m.avail,"a",canEdit)
+        :'<div class="empty">Nessuna merce disponibile al momento: tutta la quantità è nella lista Mancanti.</div>');
+
+    if (m.missing.length){
+      var st=m.missingStatus;
+      html+='<div class="missing-card"><h4 class="tablet-section">Lista Mancanti '+
+        '<span class="pill '+(st==="released"?"ok":"partial")+' mono">'+esc(m.missCode)+'</span>'+
+        '<span class="pill '+(st==="released"?"ok":"partial")+'">'+sumQty(m.missing)+' pz</span></h4>'+
+        '<p class="tablet-hint">'+(st==="released"
+          ? "Aggiornamento ricevuto sul tablet: gli articoli sono a giacenza. "+(canEdit?"Spuntali man mano che li prelevi per completare la pedana.":"Li spunterà l'operatore che ha in carico il cliente.")
+          : "Distinta dalla lista di prelievo, nella stessa schermata e senza foglio separato: quando la produzione carica gli articoli, il tablet riceve l'aggiornamento e le checkbox si sbloccano da sole.")+'</p>'+
+        '<div class="missing-flow" aria-label="Stato della lista Mancanti">'+
+        '<span class="mstep '+(st==="waiting"?"on":"done")+'">1 · In attesa di produzione</span>'+
+        '<span class="mstep '+(st==="loaded"?"on":st==="released"?"done":"")+'">2 · Produzione carica gli articoli</span>'+
+        '<span class="mstep '+(st==="released"?"done":"")+'">3 · Aggiornamento sul tablet e spunta</span></div>'+
+        tabletRows(m,m.missing,"m",canEdit && st==="released");
+      if (st==="waiting"){
+        html+='<div class="missing-actions"><button type="button" class="btn warn" data-produce="'+m.id+'">'+
+          'Simula: la produzione carica i mancanti</button></div>';
+      } else if (st==="loaded"){
+        html+='<div class="tablet-notif" style="margin-top:14px">'+bell+
+          '<div><b>Aggiornamento da Replica</b>La produzione ha caricato i mancanti: sono a giacenza.</div></div>'+
+          '<div class="missing-actions"><button type="button" class="btn go" data-open-missing="'+m.id+'">'+
+          'Apri la lista Mancanti sul tablet</button></div>';
+      }
+      html+='</div>';
+    }
+    if (complete){
+      html+='<div class="complete-banner">Commissione completata ✓ '+esc(m.order.customer)+
+        ' (ordine del '+fmtDate(m.order.date)+') terminata il '+esc(m.completedAt||"")+
+        ' da '+esc(m.completedBy&&OPERATORS[m.completedBy]?OPERATORS[m.completedBy].name:"")+
+        ' — la ritrovi nello storico qui sotto.</div>';
+    } else if (availDone && m.missing.length && m.missingStatus!=="released"){
+      html+='<div class="partial-banner">Lista di prelievo tutta spuntata: merce disponibile sulla pedana. La commissione resta aperta sul tablet in attesa dei mancanti.</div>';
+    }
+    elPicking.innerHTML=html+'</div></div></div>';
+
+    Array.prototype.forEach.call(elPicking.querySelectorAll("[data-check]"), function(b){
+      b.addEventListener("click", function(){
+        var parts=b.getAttribute("data-check").split("|");
+        toggleCheck(parts[0], parts[1], parts[2]);
+      });
+    });
+    Array.prototype.forEach.call(elPicking.querySelectorAll("[data-step]"), function(b){
+      b.addEventListener("click", function(){
+        var parts=b.getAttribute("data-step").split("|");
+        stepPicked(parts[1], parts[2], parts[3], parseInt(parts[0],10),
+          b.getAttribute("data-focus"));
+      });
+    });
+    Array.prototype.forEach.call(elPicking.querySelectorAll("[data-qty]"), function(inp){
+      inp.addEventListener("input", function(){
+        var parts=inp.getAttribute("data-qty").split("|");
+        livePicked(parts[0], parts[1], parts[2], parseInt(inp.value,10), inp);
+      });
+      inp.addEventListener("change", function(){
+        var parts=inp.getAttribute("data-qty").split("|");
+        var mm=findMission(parts[0]);
+        var line=mm?lineByKey(mm,parts[1],parts[2]):null;
+        var value=parseInt(inp.value,10);
+        if (isNaN(value)) value=0;
+        if (line) value=Math.max(0, Math.min(line.qty, value));
+        if (mm && line && pickedOf(mm,parts[1],line)===value){ inp.value=value; renderBoard(); renderHistory(); renderInspector(); renderGuide(); return; }
+        setPicked(parts[0], parts[1], parts[2], value, null);
+      });
+    });
+    Array.prototype.forEach.call(elPicking.querySelectorAll("[data-produce]"), function(b){
+      b.addEventListener("click", function(){ productionLoad(b.getAttribute("data-produce")); });
+    });
+    Array.prototype.forEach.call(elPicking.querySelectorAll("[data-open-missing]"), function(b){
+      b.addEventListener("click", function(){ openMissingOnTablet(b.getAttribute("data-open-missing")); });
+    });
+    Array.prototype.forEach.call(elPicking.querySelectorAll("[data-claim-tablet]"), function(b){
+      b.addEventListener("click", function(){
+        var mm=findMission(b.getAttribute("data-claim-tablet"));
+        if (mm) claimMission(mm, currentOperator);
+      });
+    });
+    Array.prototype.forEach.call(elPicking.querySelectorAll("[data-release]"), function(b){
+      b.addEventListener("click", function(){
+        var mm=findMission(b.getAttribute("data-release"));
+        if (mm) releaseMission(mm);
+      });
+    });
+  }
+
+  function updateCompletion(m){
+    var total=sumQty(m.avail)+sumQty(m.missing);
+    if (total>0 && totalPicked(m)>=total && !m.completedLogged){
+      m.completedLogged=true;
+      m.completedAt=new Date().toLocaleString("it-IT");
+      m.completedBy=m.assignedTo;
+      guide.complete=true;
+      log("ok","Commissione TERMINATA: "+m.order.customer+" (ordine del "+fmtDate(m.order.date)+
+        ") chiusa da "+(m.completedBy?OPERATORS[m.completedBy].name:"?")+" il "+m.completedAt+
+        " ("+total+" pz). Registrata nello storico, conferma inviata a Replica e SAP.");
+    } else if (totalPicked(m)<total) {
+      m.completedLogged=false; m.completedAt=null; m.completedBy=null;
+    }
+  }
+  function refocus(focusKey){
+    if (!focusKey) return;
+    var el=elPicking.querySelector('[data-focus="'+focusKey+'"]');
+    if (el) el.focus();
+  }
+  function setPicked(missionId, kind, key, value, focusKey){
+    var m=findMission(missionId);
+    if (!m) return;
+    var line=lineByKey(m,kind,key);
+    if (!line) return;
+    if (isNaN(value)) value=0;
+    value=Math.max(0, Math.min(line.qty, value));
+    m.pickedQty[key]=value;
+    if (value>0 && m.assignedTo==="tu") guide.tick=true;
+    updateCompletion(m);
+    renderPicking();
+    refocus(focusKey);
+  }
+  // Aggiorna stato, checkbox e barra di avanzamento mentre si digita la
+  // quantità, senza ridisegnare la schermata (il campo resta a fuoco).
+  function livePicked(missionId, kind, key, value, inp){
+    var m=findMission(missionId);
+    if (!m) return;
+    var line=lineByKey(m,kind,key);
+    if (!line) return;
+    if (isNaN(value)) value=0;
+    value=Math.max(0, Math.min(line.qty, value));
+    m.pickedQty[key]=value;
+    if (value>0 && m.assignedTo==="tu") guide.tick=true;
+    updateCompletion(m);
+    renderBoard(); renderHistory(); renderInspector(); renderGuide();
+    var row=inp.closest(".tap-row"), tablet=inp.closest(".tablet");
+    if (!row || !tablet) return;
+    var done=value>=line.qty, partial=value>0 && !done;
+    row.classList.toggle("picked", done);
+    row.classList.toggle("partial", partial);
+    var check=row.querySelector(".check-btn"), mark=row.querySelector(".check");
+    if (check) check.setAttribute("aria-checked", done?"true":partial?"mixed":"false");
+    if (mark) mark.textContent=done?"✓":partial?"–":"";
+    var total=sumQty(m.avail)+sumQty(m.missing), doneQty=totalPicked(m);
+    var pct=total?Math.round(doneQty/total*100):100, rows=rowsDone(m);
+    var availDone=m.avail.every(function(l){ return pickedOf(m,"a",l)>=l.qty; });
+    var state=total>0&&doneQty>=total?"Commissione completata"
+      : availDone&&m.missing.length&&m.missingStatus!=="released"?"Pedana parziale pronta — in attesa dei mancanti"
+      : doneQty?"Prelievo in corso":"Da iniziare";
+    var label=tablet.querySelector(".progress-row span");
+    if (label) label.textContent="Avanzamento pedana: "+doneQty+" / "+total+" pz ("+pct+"%) · righe spuntate "+rows.done+"/"+rows.total;
+    var pState=tablet.querySelector(".progress-row .p-state");
+    if (pState) pState.textContent=state;
+    var bar=tablet.querySelector(".progress"), fill=tablet.querySelector(".progress-fill");
+    if (bar){ bar.setAttribute("aria-valuenow", pct); bar.setAttribute("aria-label","Avanzamento pedana "+pct+" per cento"); }
+    if (fill) fill.style.width=pct+"%";
+  }
+  function toggleCheck(missionId, kind, key){
+    var m=findMission(missionId);
+    if (!m) return;
+    var line=lineByKey(m,kind,key);
+    if (!line) return;
+    var full=pickedOf(m,kind,line)>=line.qty;
+    setPicked(missionId, kind, key, full?0:line.qty, "check-"+missionId+"|"+kind+"|"+key);
+  }
+  function stepPicked(missionId, kind, key, delta, focusKey){
+    var m=findMission(missionId);
+    if (!m) return;
+    var line=lineByKey(m,kind,key);
+    if (!line) return;
+    setPicked(missionId, kind, key, pickedOf(m,kind,line)+delta, focusKey);
+  }
+
+  function findMission(id){
+    for (var i=0;i<missions.length;i++) if (missions[i].id===id) return missions[i];
+    return null;
+  }
+  function productionLoad(id){
+    var m=findMission(id);
+    if (!m || m.missingStatus!=="waiting") return;
+    m.missingStatus="loaded";
+    log("info","Produzione ha caricato gli articoli mancanti della missione "+m.id+
+      " ("+sumQty(m.missing)+" pz): carico riflesso su Replica e SAP, aggiornamento inviato al tablet.");
+    renderPicking();
+  }
+  function openMissingOnTablet(id){
+    var m=findMission(id);
+    if (!m || m.missingStatus!=="loaded") return;
+    m.missingStatus="released";
+    log("ok","Lista Mancanti "+m.missCode+" aperta sul tablet: "+sumQty(m.missing)+
+      " pz ora a giacenza, checkbox sbloccate per completare la pedana senza fogli da sparare.");
+    renderPicking();
+  }
+
+  function downloadList(){
+    var out=["COPIA COMMISSIONE SU TABLET — REPLICA (SIMULATO)","Generata: "+new Date().toLocaleString("it-IT"),""];
+    var statusText={waiting:"in attesa di produzione", loaded:"caricati dalla produzione, aggiornamento sul tablet da aprire",
+      released:"a giacenza e prelevabili dal tablet"};
+    missions.forEach(function(m){
+      out.push(m.id+" · "+m.order.id+" · "+m.order.customer+" · "+m.order.wh+" · data ordine "+fmtDate(m.order.date));
+      out.push("Operatore: "+(m.assignedTo?OPERATORS[m.assignedTo].name+" (dalle "+(m.claimedAt||"")+")":"non presa in carico")+
+        " · Stato: "+missionStatus(m).label+
+        (m.completedAt?" · Terminata il "+m.completedAt:""));
+      out.push("LISTA DI PRELIEVO  copia commissione "+m.pickCode+"  ·  inviata a "+m.device+" alle "+m.sentAt);
+      if (m.avail.length){
+        m.avail.slice().sort(function(a,b){return a.loc<b.loc?-1:1;}).forEach(function(l){
+          var pk=pickedOf(m,"a",l);
+          out.push("  ["+(pk>=l.qty?"x":pk>0?"~":" ")+"] "+l.loc+"  "+l.mat+"  "+l.desc+
+            "  prelevati "+pk+"/"+l.qty+" pz");
+        });
+      } else out.push("  (nessuna merce disponibile al momento)");
+      if (m.missing.length){
+        out.push("LISTA MANCANTI "+m.missCode+"  —  "+statusText[m.missingStatus]);
+        m.missing.slice().sort(function(a,b){return a.loc<b.loc?-1:1;}).forEach(function(l){
+          var pk=pickedOf(m,"m",l);
+          out.push("  ["+(pk>=l.qty?"x":pk>0?"~":" ")+"] "+l.loc+"  "+l.mat+"  "+l.desc+
+            "  prelevati "+pk+"/"+l.qty+" pz");
+        });
+      }
+      out.push("");
+    });
+    var blob=new Blob([out.join("\n")],{type:"text/plain;charset=utf-8"});
+    var a=document.createElement("a");
+    a.href=URL.createObjectURL(blob);
+    a.download="copia-commissione-tablet-simulate.txt";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); },2000);
+    log("info","Copia digitale scaricata ("+missions.length+" commissioni, prelievo + Mancanti con quantità prelevate).");
+  }
+
+  /* ---------- automazione a un click ---------- */
+  var autoRunning=false;
+  var AUTO_DEFAULTS={
+    1:"Ordini della data scelta",
+    2:"Pallino verde e pallino rosso: si flagga comunque",
+    3:"Trasferimento automatico, protezione anti-duplicazione",
+    4:"Notifica sul tablet, niente stampa: lista di prelievo e lista Mancanti distinte"
+  };
+  function fmtDate(iso){ var p=String(iso).split("-"); return p.length===3?p[2]+"/"+p[1]+"/"+p[0]:iso; }
+  function autoStep(n, state, detail){
+    var li=document.querySelector('#auto-steps [data-astep="'+n+'"]');
+    if (!li) return;
+    li.className=state||"";
+    li.querySelector(".a-state").textContent=
+      state==="running"?"In corso…":state==="done"?"Fatto ✓":state==="skipped"?"Saltato":"In attesa";
+    li.querySelector(".auto-detail").textContent=detail||AUTO_DEFAULTS[n];
+  }
+  function resetAuto(){
+    for (var i=1;i<=4;i++) autoStep(i,"");
+    $("auto-status").textContent="";
+  }
+  function wait(ms){
+    var reduced=window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    return new Promise(function(resolve){ setTimeout(resolve, reduced?0:ms); });
+  }
+  function runAuto(){
+    if (autoRunning) return;
+    autoRunning=true;
+    var btn=$("btn-auto");
+    btn.disabled=true;
+    resetAuto();
+    var date=$("f-date").value, wh=$("f-wh").value;
+    log("info","Automazione avviata con un click: data "+fmtDate(date)+", magazzino "+(wh==="ALL"?"tutti":wh)+".");
+    setStep(1); autoStep(1,"running","Leggo in SAP i clienti da evadere del "+fmtDate(date)+"…");
+    search(false);
+    var found=currentResults.length;
+    wait(700).then(function(){
+      autoStep(1,"done",found+" ordini trovati in SAP per il "+fmtDate(date));
+      log("info","SAP: "+found+" ordini da evadere per il "+fmtDate(date)+".");
+      setStep(2); autoStep(2,"running","Flaggo tutti i clienti, verdi e rossi…");
+      return wait(700);
+    }).then(function(){
+      var eligible=[], blocked=[], already=[];
+      currentResults.forEach(function(o){
+        var s=validate(o).state;
+        if (s==="ready"||s==="partial") eligible.push(o);
+        else if (s==="done") already.push(o);
+        else blocked.push(o);
+      });
+      eligible.forEach(function(o){ selected[o.id]=true; });
+      refreshSelectionUI();
+      var red=eligible.filter(function(o){ return validate(o).state==="partial"; }).length;
+      var excluded=blocked.concat(already);
+      autoStep(2,"done",eligible.length+" clienti flaggati in SAP"+
+        (red?" ("+red+" con pallino rosso)":"")+
+        (excluded.length?" · "+excluded.length+" esclusi":""));
+      log("ok","Flaggati in SAP "+eligible.length+" clienti"+
+        (red?", di cui "+red+" con pallino rosso (vanno lo stesso, con lista Mancanti sul tablet)":"")+".");
+      blocked.forEach(function(o){
+        log("warn",o.id+" escluso: "+validate(o).reasons.join(" "));
+      });
+      already.forEach(function(o){
+        log("warn",o.id+" escluso: già in Replica, duplicato impedito.");
+      });
+      if (!eligible.length){
+        autoStep(3,"skipped","Nessun cliente da trasferire");
+        autoStep(4,"skipped","Nessuna copia commissione da inviare al tablet");
+        $("auto-status").textContent="Niente da evadere per questa data: "+
+          (found?"tutti gli ordini sono bloccati o già in Replica.":"nessun ordine trovato in SAP.")+
+          " Prova un'altra data o azzera la demo.";
+        log("warn","Automazione conclusa senza trasferimenti: nessun cliente evadibile.");
+        autoRunning=false; btn.disabled=false;
+        return null;
+      }
+      setStep(3); autoStep(3,"running","Passo i clienti flaggati a Replica…");
+      return wait(700).then(function(){
+        var created=transfer({auto:true});
+        autoStep(3,"done",created.length+" missioni create in Replica");
+        setStep(4); autoStep(4,"running","Invio la copia commissione al tablet del magazziniere…");
+        return wait(800).then(function(){
+          var missingLists=0;
+          created.forEach(function(m){
+            log("ok","Copia commissione "+m.pickCode+" ricevuta sul tablet ("+m.order.customer+", "+
+              sumQty(m.avail)+" pz in lista di prelievo da spuntare).");
+            if (m.missing.length){
+              missingLists++;
+              log("warn","Lista Mancanti "+m.missCode+" distinta nella stessa schermata ("+m.order.customer+", "+
+                sumQty(m.missing)+" pz in attesa di produzione).");
+            }
+          });
+          autoStep(4,"done",created.length+
+            (created.length===1?" copia commissione sul tablet":" copie commissione sul tablet")+
+            (missingLists?" (di cui "+missingLists+" con lista Mancanti)":""));
+          setStep(5);
+          $("auto-status").textContent="Fatto con un click: "+created.length+
+            (created.length===1?" cliente passato":" clienti passati")+" a Replica e copia commissione "+
+            "inviata al tablet, niente carta"+
+            (missingLists?" ("+missingLists+" con lista Mancanti)":"")+
+            (excluded.length?". Esclusi "+excluded.length+" ordini (vedi registro)":"")+
+            ". Il tablet è qui sotto: spunta gli articoli man mano che li prelevi.";
+          log("ok","Automazione completata: flag SAP → Replica → copia commissione sul tablet, con un solo click.");
+          autoRunning=false; btn.disabled=false;
+          $("picking-panel").scrollIntoView({behavior:"smooth", block:"start"});
+        });
+      });
+    });
+  }
+
+  /* ---------- eventi ---------- */
+  $("search-form").addEventListener("submit", function(e){ e.preventDefault(); search(true); });
+  $("btn-auto").addEventListener("click", runAuto);
+  $("btn-select-all").addEventListener("click", function(){
+    var n=0, red=0;
+    currentResults.forEach(function(o){
+      var s=validate(o).state;
+      if (s==="ready" || s==="partial"){ selected[o.id]=true; n++; if (s==="partial") red++; }
+    });
+    refreshSelectionUI();
+    log("info", n? "Flaggato tutto ("+n+" ordini"+(red?", di cui "+red+" con pallino rosso":"")+
+        "): si trasferisce tutto a Replica e la copia commissione arriva sul tablet, mancanti inclusi."
+      : "Nessun ordine trasferibile da flaggare in questa ricerca.");
+  });
+  $("btn-transfer").addEventListener("click", openModal);
+  $("btn-cancel").addEventListener("click", closeModal);
+  $("btn-confirm").addEventListener("click", function(){ transfer(); });
+  overlay.addEventListener("click", function(e){ if (e.target===overlay) closeModal(); });
+  document.addEventListener("keydown", function(e){
+    if (e.key==="Escape" && overlay.classList.contains("open")) closeModal();
+  });
+  $("op-tu").addEventListener("click", function(){ switchOperator("tu"); });
+  $("op-collega").addEventListener("click", function(){ switchOperator("collega"); });
+  $("btn-colleague-work").addEventListener("click", simulateColleagueWork);
+  $("btn-colleague-steal").addEventListener("click", simulateColleagueSteal);
+  $("hist-date-filter").addEventListener("change", renderHistory);
+  $("hist-op-filter").addEventListener("change", renderHistory);
+  $("btn-download").addEventListener("click", downloadList);
+  $("btn-reset").addEventListener("click", function(){
+    transferred={}; missions=[]; missionSeq=5001; selected={};
+    if (colleagueTimer){ clearInterval(colleagueTimer); colleagueTimer=null; }
+    currentOperator="tu"; activeMissionId=null; lockNotice=null;
+    guide={auto:false, claim:false, tick:false, colleague:false, complete:false};
+    elPayload.textContent="Nessun trasferimento ancora effettuato.";
+    resetAuto();
+    renderPicking();
+    log("warn","Demo azzerata: missioni e trasferimenti rimossi, si riparte da zero.");
+    search(false);
+  });
+
+  /* ---------- avvio ---------- */
+  log("info","Prototipo avviato con dati simulati. Nessuna connessione a SAP o Replica reali.");
+  search(true);
+  renderPicking();
+})();
+</script>
+</body>
+</html>

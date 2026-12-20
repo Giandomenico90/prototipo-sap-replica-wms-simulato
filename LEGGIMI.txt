@@ -1,0 +1,31 @@
+PROGRAMMA SAP -> WMS SIMULATO
+Pacchetto preparato il 15 dicembre 2026
+
+COSA CONTIENE
+1. prototipo-tablet-ultima-versione.html
+   È l'ultima versione provata dal telefono/tablet, aggiornata il 13 dicembre 2026.
+   Contiene commissioni su tablet, spunte, quantità parziali, lista di prelievo,
+   lista MANCANTI separata, presa in carico per operatore/tablet, blocco se un
+   collega prende lo stesso cliente e storico.
+   Per aprirla: doppio click sul file. Si apre nel browser.
+
+2. codice-python-locale/
+   È il codice Python locale da aprire in Visual Studio Code.
+   Questa parte è del 12 dicembre 2026: contiene il nucleo selezione ordini,
+   trasferimento simulato, liste, mancanti, prevenzione duplicati e registro.
+   Non contiene ancora tutte le funzioni tablet aggiunte dopo nella versione HTML.
+   Per eseguirla, da terminale dentro la cartella codice-python-locale:
+       python3 app.py
+   Su Windows, se serve:
+       py app.py
+   Poi aprire nel browser: http://127.0.0.1:8000
+   Per fermarla: Ctrl+C nel terminale.
+
+3. codice-del-prototipo-tablet.pdf
+   Scheda che spiega blocco della commissione, registro eventi ed esercizi guidati.
+
+IMPORTANTE
+È una simulazione didattica con ordini, clienti e materiali inventati.
+Non è collegata a SAP o Replica veri e non contiene dati aziendali.
+Un collegamento reale richiederebbe autorizzazione dell'azienda/IT e
+un'interfaccia ufficiale autorizzata.
